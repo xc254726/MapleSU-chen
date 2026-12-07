@@ -68,7 +68,7 @@ case "$(uname -s)" in
 esac
 BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG/bin"
 SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$HOST_TAG/sysroot"
-KSU_PACKAGE_NAME="${KSU_PACKAGE_NAME:-dev.maplesu.manager}"
+KSU_PACKAGE_NAME="${KSU_PACKAGE_NAME:-com.chen}"
 
 # rustup 的 gnu 宿主工具链（Windows 无 MSVC/Windows SDK 时的实测可用路径）
 CARGO="cargo"
