@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Other locales use the English fallback until these new prompts are translated. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name" translatable="false">MapleSU</string>
+    <string name="app_name" translatable="false">chen</string>
     <string name="install_select_image_summary">Select the stock boot image for your current firmware</string>
     <string name="install_image_required">Select a boot image to continue</string>
     <string name="install_image_analyzing">- Analyzing boot image</string>
