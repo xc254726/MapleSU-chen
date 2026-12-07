@@ -117,7 +117,7 @@ android {
     // AGP dependency metadata adds block 0x504b4453 and prevents manager recognition.
     dependenciesInfo { includeInApk = false }
     defaultConfig {
-        applicationId = "dev.maplesu.manager"
+        applicationId = "com.chen"
         minSdk = 31
         targetSdk = 37
         versionCode = selectedManagerVersionCode ?: ultraComponentVersionCode
