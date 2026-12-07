@@ -93,7 +93,7 @@ jobs:
         run: |
           $locked = Get-Content -LiteralPath .github/release-inputs.json -Raw | ConvertFrom-Json
           Write-Output "Restoring $($locked.asset) from $($locked.tag)"
-          gh release download $locked.tag --repo FengQiuFQ/MapleSU --pattern $locked.asset --dir $env:RUNNER_TEMP
+          gh release download $locked.tag --repo xc254726/MapleSU --pattern $locked.asset --dir $env:RUNNER_TEMP
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/restore_release_inputs.py --archive (Join-Path $env:RUNNER_TEMP $locked.asset) --github-env $env:GITHUB_ENV
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

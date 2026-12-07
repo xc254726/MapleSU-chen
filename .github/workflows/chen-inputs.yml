@@ -1,0 +1,86 @@
+name: chen manager inputs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download chen-built normal production payload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p prod
+          gh run download 47767014768 --repo xc254726/MapleSU \
+            --name normal-production-ef9ad9f43d48040e47e540c3a382bb9db4c72c7e --dir prod
+          find prod -maxdepth 2 -type f -printf '%p %s\n'
+      - name: Download upstream manager inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p in
+          gh release download manager-inputs-5.2.1-r34 --repo FengQiuFQ/MapleSU \
+            --pattern MapleSU-5.2.1-manager-inputs-r34.zip --dir in
+      - name: Overlay chen ksud and repackage
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, tarfile, zipfile
+
+          src = pathlib.Path("in/MapleSU-5.2.1-manager-inputs-r34.zip")
+          tar_path = next(pathlib.Path("prod").rglob("normal-production.tar.gz"))
+          want = {"libksud_ksu.so", "libmaplesu_ksu.so", "libadbroot.so"}
+          overlay = {}
+          with tarfile.open(tar_path) as tf:
+              for member in tf.getmembers():
+                  base = os.path.basename(member.name)
+                  if member.isfile() and base in want and "/jniLibs/arm64-v8a/" in member.name:
+                      overlay["normal/arm64-v8a/" + base] = tf.extractfile(member).read()
+          if set(overlay) != {"normal/arm64-v8a/" + n for n in want}:
+              raise SystemExit("missing overlay members: " + repr(sorted(overlay)))
+          ksud = overlay["normal/arm64-v8a/libksud_ksu.so"]
+          if b"com.chen" not in ksud or b"dev.maplesu.manager" in ksud:
+              raise SystemExit("ksud payload does not carry the chen kernel identity")
+
+          out = pathlib.Path("out/MapleSU-5.2.1-manager-inputs-chen.zip")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(src) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+              for item in zin.infolist():
+                  data = overlay.get(item.filename)
+                  if data is None:
+                      data = zin.read(item.filename)
+                  info = zipfile.ZipInfo(item.filename, date_time=item.date_time)
+                  info.compress_type = zipfile.ZIP_DEFLATED
+                  info.external_attr = item.external_attr
+                  zout.writestr(info, data)
+          raw = out.read_bytes()
+          lock = {"tag": "manager-inputs-5.2.1-chen",
+                  "asset": out.name,
+                  "bytes": len(raw),
+                  "sha256": hashlib.sha256(raw).hexdigest()}
+          pathlib.Path("out/lock.json").write_text(json.dumps(lock, indent=2) + "\n")
+          print(json.dumps(lock, indent=2))
+          PY
+      - name: Publish chen manager inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create manager-inputs-5.2.1-chen --repo xc254726/MapleSU \
+            --title "chen manager inputs 5.2.1" \
+            --notes "chen 二改：把 normal payload 的 libksud_ksu.so 换成内核身份为 com.chen 的自建产物。" \
+            --prerelease out/MapleSU-5.2.1-manager-inputs-chen.zip
+          python3 - <<'PY'
+          import hashlib, pathlib
+          p = pathlib.Path("out/MapleSU-5.2.1-manager-inputs-chen.zip")
+          raw = p.read_bytes()
+          print("LOCK", len(raw), hashlib.sha256(raw).hexdigest())
+          PY
