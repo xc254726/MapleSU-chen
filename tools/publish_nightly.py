@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 import zipfile
 
-REPOSITORY = 'FengQiuFQ/MapleSU'
+REPOSITORY = 'xc254726/MapleSU'  # chen 二改：发布到自己的 fork，避免向上游写 release
 VERSION_CODE_BASE = 100000
 
 
