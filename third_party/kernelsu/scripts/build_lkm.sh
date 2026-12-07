@@ -142,6 +142,7 @@ MSYS_NO_PATHCONV=1 docker run --rm \
    cc /out/tools/check_symbol.c -o /out/check_symbol
    for ko in /out/*.ko; do /out/check_symbol "$ko" "$KDIR/vmlinux"; done' sh \
   "MAPLESU_VR_ONLY=$VR_ONLY" "KSU_PACKAGE_NAME=$KSU_PACKAGE_NAME" \
+  "KSU_MANAGER_PACKAGE=${KSU_MANAGER_PACKAGE:-$KSU_PACKAGE_NAME}" \
   "KSU_EXPECTED_SIZE=$KSU_EXPECTED_SIZE" "KSU_EXPECTED_HASH=$KSU_EXPECTED_HASH" \
   "KSU_VERSION_PIN=$KSU_VERSION_PIN" "KSU_MANAGER_MIN_GEN=$KSU_MANAGER_MIN_GEN" "KSU_IS_PR_BUILD=$KSU_IS_PR_BUILD"
 KO="$WORK/$SUFFIX.ko"
@@ -154,8 +155,14 @@ path, pkg = sys.argv[1], sys.argv[2]
 data = open(path, "rb").read()
 print(f"size={len(data)} sha256={hashlib.sha256(data).hexdigest()}")
 needle = b"vr_filter_active" if sys.argv[3] == "1" else pkg.encode()
-print("OK package name embedded" if needle in data else f"FAIL: {pkg} not embedded")
-sys.exit(0 if needle in data else 1)
+if needle not in data:
+    print(f"FAIL: {pkg} not embedded")
+    sys.exit(1)
+print("OK package name embedded")
+if sys.argv[3] != "1" and b"dev.maplesu.manager" in data:
+    print("FAIL: stale default manager package (dev.maplesu.manager) still embedded —— 内核三重校验会拒绝本 APK")
+    sys.exit(1)
+print("OK manager package bound to", pkg)
 PY
 (cd "$(dirname "$TARGET")" && sha256sum "$(basename "$TARGET")" > "$(basename "$TARGET").sha256") 2>/dev/null || \
   "$PYTHON_BIN" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$TARGET" > "$TARGET.sha256"
