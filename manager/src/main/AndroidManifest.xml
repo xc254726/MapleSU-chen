@@ -181,7 +181,7 @@
         <!-- SOTER binder hand-off (root-only: AMS grants uid 0 even when not exported). -->
         <provider
             android:name="dev.maplesu.manager.soter.SoterTargetProvider"
-            android:authorities="dev.maplesu.manager.soter"
+            android:authorities="${applicationId}.soter"
             android:exported="false" />
 
         <service
