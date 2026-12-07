@@ -153,7 +153,9 @@ def verify_apk(apk, version, build_tools):
         raise ValueError('APK metadata does not match the source-bound Manager version')
     signer = 'apksigner.bat' if os.name == 'nt' else 'apksigner'
     signature = run(Path(build_tools, signer), 'verify', '--verbose', '--print-certs', apk)
-    expected_hash = json.loads(Path('third_party/kernelsu/ksu-payload.json').read_text(encoding='utf-8-sig'))['identity']['expectedHash']
+    # chen 二改：绑定 chen 签名证书（DER 801B / sha256 352c382b…），
+    # 不再读上游 ksu-payload.json 的 Maple 发行指纹。
+    expected_hash = '352c382bc754804e81a77dfc31ff80f3759856b82ef3d494ab7314844a4219e8'
     certificates = [match[1] for line in signature.splitlines() if
                     (match := re.fullmatch(r'(?:Signer #\d+|V2 Signer:) certificate SHA-256 digest: ([0-9a-f]+)', line))]
     if certificates != [expected_hash] or signature.splitlines().count('Number of signers: 1') != 1:
