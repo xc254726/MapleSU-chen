@@ -34,7 +34,7 @@ jobs:
           [ -n "$run_id" ] || { echo "no successful build-normal run"; exit 1; }
           echo "using normal run $run_id"
           art=$(gh api "repos/xc254726/MapleSU/actions/runs/$run_id/artifacts" \
-            --jq '.artifacts[] | select(.status=="success") | select(.name|startswith("normal-production")) | .name' | head -1)
+            --jq '.artifacts[] | select(.name|startswith("normal-production")) | .name' | head -1)
           [ -n "$art" ] || { echo "no normal-production artifact in run $run_id"; exit 1; }
           echo "artifact $art"
           mkdir -p prod
