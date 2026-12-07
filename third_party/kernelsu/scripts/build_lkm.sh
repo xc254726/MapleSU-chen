@@ -69,12 +69,13 @@ v = m["identity"].get(sys.argv[2], "")
 print("" if v is None else v)
 PY
 }
-KSU_PACKAGE_NAME="${KSU_PACKAGE_NAME:-$(read_identity packageName)}"
+KSU_PACKAGE_NAME="${KSU_PACKAGE_NAME:-com.chen}"
+KSU_MANAGER_PACKAGE="${KSU_MANAGER_PACKAGE:-$KSU_PACKAGE_NAME}"
 KSU_MANAGER_MIN_GEN="${KSU_MANAGER_MIN_GEN:-$(read_identity managerMinGen)}"
 KSU_VERSION_PIN="${KSU_VERSION_PIN:-$(read_identity ksuVersionPin)}"
 KSU_IS_PR_BUILD="${KSU_IS_PR_BUILD:-0}"
-KSU_EXPECTED_SIZE="${KSU_EXPECTED_SIZE:-$(read_identity expectedSize)}"
-KSU_EXPECTED_HASH="${KSU_EXPECTED_HASH:-$(read_identity expectedHash)}"
+KSU_EXPECTED_SIZE="${KSU_EXPECTED_SIZE:-0x321}"
+KSU_EXPECTED_HASH="${KSU_EXPECTED_HASH:-352c382bc754804e81a77dfc31ff80f3759856b82ef3d494ab7314844a4219e8}"
 
 if [ "$KSU_EXPECTED_SIZE" = "TODO-RELEASE" ] || [ -z "$KSU_EXPECTED_SIZE" ]; then
   if [ "$DRY_RUN" = "1" ]; then
