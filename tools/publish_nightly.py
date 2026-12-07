@@ -147,7 +147,7 @@ def verify_apk(apk, version, build_tools):
     text = run(Path(build_tools, 'aapt2' + suffix), 'dump', 'badging', apk)
     package = next((line for line in text.splitlines() if line.startswith('package:')), '')
     actual = dict(re.findall(r"\b(name|versionCode|versionName)='([^']*)'", package))
-    expected = dict(name='dev.maplesu.manager', versionName=version['versionName'],
+    expected = dict(name='com.chen', versionName=version['versionName'],
                     versionCode=str(version['versionCode']))
     if actual != expected:
         raise ValueError('APK metadata does not match the source-bound Manager version')
