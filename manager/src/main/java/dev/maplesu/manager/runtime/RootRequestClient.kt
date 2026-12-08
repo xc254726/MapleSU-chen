@@ -1,5 +1,6 @@
 package dev.maplesu.manager.runtime
 
+import dev.maplesu.manager.ManagerPackage
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -60,7 +61,7 @@ class RootRequestClient private constructor(
 
     companion object {
         /** Include a package-visibility <queries><package .../></queries> entry in a third-party client. */
-        fun connect(context: Context, managerPackage: String = "dev.maplesu.manager"): RootRequestClient {
+        fun connect(context: Context, managerPackage: String = ManagerPackage.CURRENT): RootRequestClient {
             check(Looper.myLooper() != Looper.getMainLooper()) { "MAPLESU_BACKGROUND_THREAD_REQUIRED" }
             val application = context.applicationContext
             val connected = CompletableFuture<IBinder>()

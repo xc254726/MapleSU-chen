@@ -45,7 +45,7 @@ class DaemonNormalHiddenTest {
         val helper = temporary.newFile().apply { writeText("helper") }
         val bundle = RecoveryBundle(LocalRecoveryFs(), root.absolutePath, locationPolicy = { true })
         val extras = if (withHelper) listOf(RecoverySource("NORMAL_RECOVERY_HELPER", helper.path, "lib/libksud_ksu.so", 0x1c0)) else emptyList()
-        assertTrue(bundle.prepare("dev.maplesu.manager", 1, apk.path, extras) is RecoveryPrepareResult.Ok)
+        assertTrue(bundle.prepare(DaemonManagerUninstall.PACKAGE, 1, apk.path, extras) is RecoveryPrepareResult.Ok)
         return bundle
     }
     private fun service(

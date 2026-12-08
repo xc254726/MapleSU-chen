@@ -1,5 +1,6 @@
 package dev.maplesu.manager.liteweb.daemon
 
+import dev.maplesu.manager.ManagerPackage
 import dev.maplesu.manager.recovery.RecoveryBundle
 import dev.maplesu.manager.recovery.RecoveryCommandResult
 import dev.maplesu.manager.recovery.RecoveryCommandRunner
@@ -86,7 +87,7 @@ class DaemonManagerUninstall(
     }
 
     companion object {
-        const val PACKAGE = "dev.maplesu.manager"
+        const val PACKAGE = ManagerPackage.CURRENT
         const val RECEIPT_PATH = "${RecoveryPaths.DIR}/manager-uninstall.receipt"
         const val MARKER = "MAPLESU_MANAGER_UNINSTALL"
         val RECEIPT = Regex("^$MARKER ABSENT uid=([0-9]+) data=retained$")

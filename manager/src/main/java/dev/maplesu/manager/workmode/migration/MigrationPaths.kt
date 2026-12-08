@@ -1,5 +1,6 @@
 package dev.maplesu.manager.workmode.migration
 
+import dev.maplesu.manager.ManagerPackage
 import java.io.File
 import java.util.UUID
 
@@ -15,7 +16,7 @@ object MigrationPaths {
     const val WORKMODE_CONTROL = "$ROOT/control"
 
     /** 本产品包名（禁止传给外部卸载接口；判定"会话自身就是 MapleSu"）。 */
-    const val SELF_PACKAGE = "dev.maplesu.manager"
+    const val SELF_PACKAGE = ManagerPackage.CURRENT
 
     /** 已知 KSU 家族管理器包名（WEAK 证据，仅用于 managerPackages/APK 备份）。 */
     val KSU_MANAGER_PACKAGES: Set<String> = setOf(

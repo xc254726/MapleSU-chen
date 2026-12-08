@@ -21,7 +21,7 @@ class DaemonManagerUninstallTest {
         val apk = temp.newFile("source.apk").apply { writeText("manager") }
         val dir = temp.newFolder("recovery")
         val bundle = RecoveryBundle(LocalRecoveryFs(), dir.absolutePath, locationPolicy = { true })
-        bundle.prepare("dev.maplesu.manager", 1, apk.absolutePath)
+        bundle.prepare(DaemonManagerUninstall.PACKAGE, 1, apk.absolutePath)
         if (!validBundle) dir.resolve("manager.apk").writeText("tampered")
         return DaemonManagerUninstall(bundle, RecoveryCommandRunner { calls++; result }, { hidden }, recoveryReady = recoveryReady)
     }
@@ -81,8 +81,8 @@ class DaemonManagerUninstallTest {
 
     @Test fun scriptIsManagerOnlySynchronousAndKeepsData() {
         val script = DaemonManagerUninstall.script("/data/adb/maplesu/recovery/manager-uninstall.receipt")
-        assertTrue(script.contains("pm uninstall -k 'dev.maplesu.manager'"))
-        assertTrue(script.contains("pm list packages --user 0 'dev.maplesu.manager'"))
+        assertTrue(script.contains("pm uninstall -k '${DaemonManagerUninstall.PACKAGE}'"))
+        assertTrue(script.contains("pm list packages --user 0 '${DaemonManagerUninstall.PACKAGE}'"))
         assertTrue(script.contains("stat -c '%u'"))
         assertTrue(script.contains("chmod 0600"))
         assertFalse(script.contains("rm -rf"))
@@ -91,7 +91,7 @@ class DaemonManagerUninstallTest {
     }
 
     @Test fun freshRecoveryReadinessRequiresProtectedIdentityAndReadableSdk() {
-        val identity = requireNotNull(RecoveryIdentity.of("0123456789abcdef", "dev.maplesu.manager", 10489))
+        val identity = requireNotNull(RecoveryIdentity.of("0123456789abcdef", DaemonManagerUninstall.PACKAGE, 10489))
         val sdk = DaemonUltraSdkResult.Ready(dev.maplesu.manager.runtime.ultra.UltraRuntimeClient(), "current-task")
         var calls = 0
         assertTrue(DaemonManagerRecoveryReadiness({ identity.toJson() }, { calls++; true }, { sdk }).ready())

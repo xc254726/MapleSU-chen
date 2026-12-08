@@ -1,5 +1,6 @@
 package dev.maplesu.manager.recovery
 
+import dev.maplesu.manager.ManagerPackage
 import kotlinx.serialization.Serializable
 
 /** 一次 root 命令（daemon/恢复步骤用；主机测试注入 fake）。 */
@@ -107,7 +108,7 @@ internal fun installStagedApk(
 class RecoveryRestoreService(
     private val bundle: RecoveryBundle,
     private val runner: RecoveryCommandRunner,
-    private val packageName: String = "dev.maplesu.manager",
+    private val packageName: String = ManagerPackage.CURRENT,
     private val apkPath: String = RecoveryPaths.APK,
     private val hiddenStatePath: String = RecoveryPaths.HIDDEN_STATE,
     private val cleanup: (() -> RecoveryCleanupResult)? = null,

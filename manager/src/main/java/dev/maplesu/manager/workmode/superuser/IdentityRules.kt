@@ -1,5 +1,6 @@
 package dev.maplesu.manager.workmode.superuser
 
+import dev.maplesu.manager.ManagerPackage
 import dev.maplesu.manager.workmode.Hashes
 import dev.maplesu.manager.workmode.control.schema.GrantIntent
 
@@ -29,7 +30,7 @@ data class ExpandedGrant(
 
 /** 管理器自身 / root / 系统 / shell uid 永不写入共享层，也永不被 apply 撤销（避免自锁）。 */
 object ProtectedIdentities {
-    const val MANAGER_PACKAGE = "dev.maplesu.manager"
+    const val MANAGER_PACKAGE = ManagerPackage.CURRENT
     private val PROTECTED_PACKAGES = setOf("android", MANAGER_PACKAGE, "com.android.shell")
 
     fun isProtected(uid: Int, packageName: String): Boolean =

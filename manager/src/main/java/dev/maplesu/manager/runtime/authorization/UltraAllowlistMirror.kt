@@ -1,5 +1,6 @@
 package dev.maplesu.manager.runtime.authorization
 
+import dev.maplesu.manager.ManagerPackage
 import dev.maplesu.manager.runtime.ultra.UltraAuthorizationAttempt
 import dev.maplesu.manager.runtime.ultra.NativeReceipt
 import dev.maplesu.manager.runtime.ultra.authorizationDiagnosticSummary
@@ -31,7 +32,7 @@ internal interface UltraAllowlistPort {
 /** Boot SDK mirrors the Hook authority, including disables, tombstones and identity changes. */
 internal class UltraAllowlistMirror(
     private val port: UltraAllowlistPort,
-    private val protectedPackages: Set<String> = setOf("dev.maplesu.manager", "android", "com.android.shell"),
+    private val protectedPackages: Set<String> = ManagerPackage.SELF + setOf("android", "com.android.shell"),
     private val targetUid: Int? = null,
 ) : SuperuserMirror {
     override val backend: String = BACKEND

@@ -1674,7 +1674,7 @@ function openModuleWeb(m) {
   appLink.textContent = "在管理器里打开";
   appLink.href = "intent://webui?id=" + encodeURIComponent(m.id) +
     "&webToken=" + encodeURIComponent(P.split("/").filter(Boolean)[1] || "") +
-    "#Intent;scheme=ksu;package=dev.maplesu.manager;end";
+    "#Intent;scheme=ksu;package=com.chen;end";
   bar.appendChild(appLink);
   box.appendChild(bar);
   var frame = el("iframe", "webui-frame");

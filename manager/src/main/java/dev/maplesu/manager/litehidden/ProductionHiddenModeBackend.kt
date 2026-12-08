@@ -1,5 +1,6 @@
 package dev.maplesu.manager.litehidden
 
+import dev.maplesu.manager.ManagerPackage
 import dev.maplesu.manager.liteweb.LiteWebToken
 import dev.maplesu.manager.recovery.RecoveryBundle
 import dev.maplesu.manager.recovery.RecoveryCommandResult
@@ -122,7 +123,7 @@ class ProductionHiddenModeBackend(
     private val managerApkPath: String,
     private val managerVersionCode: Long,
     private val loaderSourcePath: String,
-    private val managerPackage: String = "dev.maplesu.manager",
+    private val managerPackage: String = ManagerPackage.CURRENT,
     private val selfPackages: Set<String> = HiddenHostPolicy.SELF_PACKAGES + managerPackage,
     private val tokenFactory: () -> String = { LiteWebToken.generate() },
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
