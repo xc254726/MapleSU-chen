@@ -107,6 +107,18 @@
         </activity>
 
         <!--
+            卡密验证启动页：桌面入口先到这里，验证通过后才进 MainActivity。
+            自身不导出（只能被下面的别名/本应用内部拉起），避免绕过校验。
+        -->
+        <activity
+            android:name=".ui.gate.GateActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <!--
             桌面入口别名。
             隐身模式(二级)通过禁用这个 alias 来隐藏桌面图标;
             MainActivity 本身仍然可以启动(拨号盘密令 / 网页入口 / am start)。
@@ -117,7 +129,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:targetActivity=".ui.MainActivity">
+            android:targetActivity=".ui.gate.GateActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

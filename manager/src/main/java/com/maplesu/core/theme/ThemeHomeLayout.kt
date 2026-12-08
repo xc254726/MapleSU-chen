@@ -9,8 +9,11 @@ internal enum class ThemeHomeLayout(val value: String) {
     companion object {
         const val PREFERENCE = "home_card_layout"
 
-        fun read(stored: String?, largeCard: Boolean): ThemeHomeLayout =
-            entries.find { it.value == stored } ?: if (largeCard) Large else Small
+        /**
+         * chen 固定三卡片：不再读取历史偏好，也不随主题导入变化。
+         * 保留入参只为调用点兼容（旧主题文件里可能还带 layout 字段）。
+         */
+        fun read(stored: String?, largeCard: Boolean): ThemeHomeLayout = Three
 
         /** Adapt only the upstream status surface; other layout-specific cards stay in the FPT. */
         fun statusResource(j: JSONObject): String = when {

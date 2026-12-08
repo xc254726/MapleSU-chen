@@ -164,7 +164,6 @@ fun HomePagerMaterial(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            HomeBetaBanner(onClick = actions.onFeedbackClick)
             if (state.showSafeModeBanner) {
                 HomeSafeModeBanner(onManageModules = actions.onManageModules)
             }
@@ -218,16 +217,8 @@ fun HomePagerMaterial(
                 ) }
                 HomeSdkNotice(sdkNotice, modifier = Modifier.padding(top = 13.dp))
             }
-            // 首页「切换工作模式」入口（Material）——紧贴状态卡下方，整行 tonal 按钮。
-            // 可见性/可用性全部来自 workModeSwitch（ModeRuntime.active 判定 + 切换事务 + 隐身），
-            // 与 Miuix 版共用同一份判据与同一个导航落点（WorkModeNavigation）。
-            HomeWorkModeSwitchEntryMaterial(
-                state = workModeSwitch,
-                onClick = onOpenWorkMode,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // 首页「切换工作模式」入口已按需求移除：chen 只有 Normal 一种模式。
             InfoCard(systemInfo = state.systemInfo)
-            About7kCard(showModes = aboutShowsModes)
         }
         }
     }
@@ -493,27 +484,6 @@ internal fun MaterialStatusCard(
             }
         }
     }
-}
-
-@Composable
-private fun About7kCard(
-    showModes: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    val title = stringResource(R.string.about_maple_title)
-    SegmentedColumn(modifier = modifier.fillMaxWidth()) {
-        item {
-            SegmentedListItem(
-                onClick = { showAbout = true },
-                headlineContent = { Text(title) },
-                supportingContent = { Text(stringResource(R.string.about_maple_entry_summary)) },
-                leadingContent = { Icon(Icons.Rounded.Info, title) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            )
-        }
-    }
-    if (showAbout) AboutMapleDialogMaterial(showModes = showModes, onDismiss = { showAbout = false })
 }
 
 @Composable

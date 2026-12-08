@@ -119,7 +119,8 @@ private fun WorkModeSwitchSheetHost(
         title = stringResource(R.string.work_mode_switch_button),
         current = state.current,
         selected = selected,
-        options = WorkMode.entries.map { WorkModeSheetOption(it) },
+        // chen 只保留 Normal（KSU）一种工作模式：Ultra 选项不再出现。
+        options = WorkMode.entries.filter { it == WorkMode.KSU }.map { WorkModeSheetOption(it) },
         confirmText = confirmText(cta),
         confirmStyle = confirmStyle(cta),
         note = stringResource(R.string.work_mode_confirm_body),
@@ -231,7 +232,7 @@ fun WorkModeTargetSheet(
     onSelect: (WorkMode) -> Unit,
     onDismiss: () -> Unit,
     note: String? = stringResource(R.string.work_mode_target_install_note),
-    options: List<WorkModeSheetOption> = remember { WorkMode.entries.map { WorkModeSheetOption(it) } },
+    options: List<WorkModeSheetOption> = remember { WorkMode.entries.filter { it == WorkMode.KSU }.map { WorkModeSheetOption(it) } },
 ) {
     var picked by remember(show) { mutableStateOf(selected) }
     val canSelect = options.any { it.mode == picked && it.enabled }

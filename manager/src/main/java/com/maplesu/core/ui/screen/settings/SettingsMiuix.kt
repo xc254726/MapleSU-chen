@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.rounded.Adb
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.BugReport
@@ -186,31 +187,22 @@ fun SettingPagerMiuix(
                     }
                 }
 
-                // 工作模式与隐藏：同组一张卡片。入口是否可见只看 policy / WorkModeEntryPolicy。
-                val workModeRow = dev.maplesu.manager.workmode.ui.workModeSettingsRowState(
-                    showSettingsRow = workModeEntry.showSettingsRow,
-                    showsWorkModeSection = modePolicy.shows(SettingsSection.WORK_MODE),
-                    jailbreakActive = uiState.isLateLoadMode,
-                )
-                val showWorkMode = workModeRow.visible
+                // 工作模式与隐藏：同组一张卡片。工作模式行已按需求移除（chen 只有 Normal）。
+                val settingsNav = com.maplesu.core.ui.navigation3.LocalNavigator.current
+                item(key = "auto-input") {
+                    SettingsCardMiuix {
+                        ArrowRowMiuix(
+                            title = stringResource(R.string.autoinput_title),
+                            summary = stringResource(R.string.autoinput_entry_summary),
+                            icon = Icons.Filled.Edit,
+                            onClick = { settingsNav.push(com.maplesu.core.ui.navigation3.Route.AutoInput) },
+                        )
+                    }
+                }
                 val showHidden = modePolicy.shows(SettingsSection.ULTRA_HIDDEN) && uiState.liteHiddenCard.showsRow
-                if (showWorkMode || showHidden) {
+                if (showHidden) {
                     item(key = "work-mode") {
                         SettingsCardMiuix(Modifier.animateItem(fadeInSpec = tween(120), placementSpec = tween(160), fadeOutSpec = null)) {
-                            if (showWorkMode) {
-                                ArrowRowMiuix(
-                                    title = stringResource(R.string.work_mode),
-                                    summary = if (!workModeRow.enabled) {
-                                        // 临时越狱：行保留但置灰，摘要就是真实阻断原因。
-                                        stringResource(R.string.work_mode_jailbreak_blocked)
-                                    } else modePolicy.mode?.let { mode ->
-                                        stringResource(R.string.work_mode_entry_summary, stringResource(workModeNameRes(mode)))
-                                    } ?: stringResource(R.string.work_mode_settings_row_summary),
-                                    icon = Icons.Rounded.SwapHoriz,
-                                    onClick = actions.onOpenWorkMode,
-                                    enabled = workModeRow.enabled,
-                                )
-                            }
                             // H3/H7：Lite 隐藏「设置项」（独立页；仅 Ultra 且未隐藏时可见）。
                             // Normal 的隐藏语义是 KSU stealth，不使用 Lite 寄生入口。
                             if (showHidden) {

@@ -52,6 +52,9 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize @Serializable data object ThemeLayout : Route
     @Parcelize @Serializable data object ThemeMedia : Route
 
+    /** 自动输入/监听：设置页入口，功能本体在 autoinput 包。 */
+    @Parcelize @Serializable data object AutoInput : Route
+
     @Parcelize
     @Serializable
     data object About : Route

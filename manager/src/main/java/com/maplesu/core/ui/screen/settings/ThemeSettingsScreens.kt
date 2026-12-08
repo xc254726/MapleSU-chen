@@ -249,11 +249,8 @@ fun ThemeLayoutScreen() {
     ThemePage(stringResource(R.string.theme_layout_title), { nav.pop() }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ThemeCard(Modifier.padding(12.dp)) {
-                listOf(ThemeHomeLayout.Large to stringResource(R.string.theme_home_large),
-                    ThemeHomeLayout.Small to stringResource(R.string.theme_home_small),
-                    ThemeHomeLayout.Three to stringResource(R.string.theme_home_three)).forEach { (value,title) ->
-                    ThemeChoice(title,selectedLayout == value) { changeLayout(value) }
-                }
+                // chen 固定三卡片：不再提供大卡片/小卡片，选项只作展示。
+                ThemeChoice(stringResource(R.string.theme_home_three), true) { }
                 ThemeText(stringResource(R.string.theme_home_layout_scope),Modifier.padding(16.dp),secondary=true)
             } }
             item { ThemeCard(Modifier.padding(horizontal=12.dp)) {

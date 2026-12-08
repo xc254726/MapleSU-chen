@@ -446,4 +446,6 @@
     <string name="ultra_sdk_install_action">Install / upgrade</string>
     <string name="ultra_sdk_install_submitted">SDK installation submitted. Setup will continue automatically after restart.</string>
     <string name="su_retry_saved_authorization">Retry saved authorization</string>
+    <string name="autoinput_title">Auto Input</string>
+    <string name="autoinput_entry_summary">Auto-fill text when a target app is focused</string>
 </resources>

@@ -172,7 +172,7 @@
     <string name="theme_home_large">大卡片</string>
     <string name="theme_home_small">小卡片</string>
     <string name="theme_home_three">三卡片 · FinaSU</string>
-    <string name="theme_home_layout_scope">首页排版与 MIUIX / Material 均由你选择，导入主题会保留这两项。主题资源适配上方卡片，下方管理器信息沿用 chen 设计。恢复默认主题会还原首页排版。</string>
+    <string name="theme_home_layout_scope">首页固定为三卡片排版，不再随主题或导入变化；主题资源只影响卡片背景与配色。</string>
     <string name="theme_catalog_source">主题源</string>
     <string name="theme_catalog_custom">自定义源</string>
     <string name="theme_catalog_url">主题索引地址</string>

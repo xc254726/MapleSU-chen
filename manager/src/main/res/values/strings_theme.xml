@@ -172,7 +172,7 @@
     <string name="theme_home_large">Large card</string>
     <string name="theme_home_small">Small card</string>
     <string name="theme_home_three">Three cards · FinaSU</string>
-    <string name="theme_home_layout_scope">Choose your home arrangement and MIUIX / Material skin independently. Importing a theme keeps both. Theme artwork adapts the upper cards; manager information keeps its chen layout. Restoring defaults resets the home arrangement.</string>
+    <string name="theme_home_layout_scope">The home screen always uses the three-card layout. Themes only affect card artwork and colours.</string>
     <string name="theme_catalog_source">Theme source</string>
     <string name="theme_catalog_custom">Custom source</string>
     <string name="theme_catalog_url">Theme index URL</string>

@@ -456,4 +456,6 @@
     <string name="ultra_sdk_install_action">安装 / 升级</string>
     <string name="ultra_sdk_install_submitted">已提交 SDK 安装，重启后将自动继续完成。</string>
     <string name="su_retry_saved_authorization">重新应用已保存授权</string>
+    <string name="autoinput_title">监听</string>
+    <string name="autoinput_entry_summary">进入指定应用时自动填入内容</string>
 </resources>

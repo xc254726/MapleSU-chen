@@ -35,8 +35,8 @@ enum class InstallTargetMode(
     NORMAL("normal", WorkMode.KSU, "chen Normal");
 
     companion object {
-        /** 默认目标 = Ultra（全新安装 / 升级后无持久化值 / 坏值都落在这里）。 */
-        val DEFAULT: InstallTargetMode = ULTRA
+        /** 默认目标 = Normal：chen 只保留 Normal，Ultra 不再作为可选目标。 */
+        val DEFAULT: InstallTargetMode = NORMAL
 
         /** 持久化键（中性 prefs：选择与激活模式无关，不能落 `settings`/`settings_B`）。 */
         const val PREFS_KEY: String = "install_target_mode"
@@ -48,6 +48,8 @@ enum class InstallTargetMode(
         fun fromWire(value: String?): InstallTargetMode? {
             val normalized = value?.trim()?.lowercase().orEmpty()
             if (normalized.isEmpty()) return null
+            // 历史持久化值 "ultra"：chen 已移除 Ultra，读回时按 Normal 处理，避免复活不可选目标。
+            if (normalized == ULTRA.wire) return NORMAL
             return entries.firstOrNull { it.wire == normalized }
         }
 
@@ -63,8 +65,7 @@ enum class InstallTargetMode(
          *   不禁止用户自装，故保留原显式放行语义。
          */
         fun fromWorkMode(mode: WorkMode?): InstallTargetMode = when (mode) {
-            WorkMode.KSU -> NORMAL
-            WorkMode.LITE, null -> ULTRA
+            WorkMode.KSU, WorkMode.LITE, null -> NORMAL
         }
     }
 }
