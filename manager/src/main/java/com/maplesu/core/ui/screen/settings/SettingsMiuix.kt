@@ -188,8 +188,8 @@ fun SettingPagerMiuix(
                 }
 
                 // 工作模式与隐藏：同组一张卡片。工作模式行已按需求移除（chen 只有 Normal）。
-                val settingsNav = com.maplesu.core.ui.navigation3.LocalNavigator.current
                 item(key = "auto-input") {
+                    val settingsNav = com.maplesu.core.ui.navigation3.LocalNavigator.current
                     SettingsCardMiuix {
                         ArrowRowMiuix(
                             title = stringResource(R.string.autoinput_title),
