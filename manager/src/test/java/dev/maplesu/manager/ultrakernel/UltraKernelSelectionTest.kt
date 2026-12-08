@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Product policy for the delivery catalogue: k22 ("MapleSU 内核（推荐）") is the default, k21
+ * Product policy for the delivery catalogue: k22 ("chen 内核（推荐）") is the default, k21
  * ("兼容内核（回退）") is used only when k22 fails an offline validation, and if both fail the
  * caller must receive no usable variant (fail-closed) with the exact reasons.
  */
@@ -22,7 +22,7 @@ class UltraKernelSelectionTest {
         kernelRelease: String = release,
     ) = UltraKernelVariant(
         id = id,
-        label = if (default) "MapleSU 内核（推荐）" else "兼容内核（回退）",
+        label = if (default) "chen 内核（推荐）" else "兼容内核（回退）",
         summary = "",
         status = status,
         reason = "",
@@ -93,12 +93,12 @@ class UltraKernelSelectionTest {
         assertTrue(k22.contains("\"status\": \"ready\""))
         assertTrue(k22.contains("\"debugOnly\": false"))
         assertTrue(k22.contains("\"default\": true"))
-        assertTrue(k22.contains("MapleSU 内核（推荐）"))
+        assertTrue(k22.contains("chen 内核（推荐）"))
         val k21 = text.substringAfter("\"id\": \"k21\"")
         assertTrue(k21.contains("\"default\": false"))
         assertTrue(k21.contains("兼容内核（回退）"))
         assertFalse(text.contains("\"id\": \"k23\""))
-        assertFalse(text.contains("MapleSU"))
+        assertFalse(text.contains("chen"))
         assertFalse(text.contains("Ultra 内核"))
     }
 }

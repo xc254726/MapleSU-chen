@@ -149,7 +149,7 @@ internal object JailbreakExecutor {
             startedAtMillis = 0, updatedAtMillis = 0, bootId = request.bootId,
             target = release, rootBackend = request.rootBackend))
         publish(JailbreakStatus(method = request.method, stage = JailbreakStatus.STAGE_PROVIDER_RUNNING,
-            message = "MapleSU_93260 source flow started",
+            message = "chen source flow started",
             startedAtMillis = 0, updatedAtMillis = 0, bootId = request.bootId,
             target = release, rootBackend = request.rootBackend))
         MapleSu93260Attempt.run(context, request, cancelRequested::get)

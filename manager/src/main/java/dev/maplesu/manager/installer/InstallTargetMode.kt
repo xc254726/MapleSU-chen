@@ -29,10 +29,10 @@ enum class InstallTargetMode(
     /** 产品显示名（与 `strings_workmode.xml` 的同名键逐字一致）。 */
     val productName: String,
 ) {
-    ULTRA("ultra", WorkMode.LITE, "MapleSU_Ultra"),
+    ULTRA("ultra", WorkMode.LITE, "chen Ultra"),
 
     /** MapleSU_Normal（KernelSU 分支 / LKM，`init_boot` 补丁）。 */
-    NORMAL("normal", WorkMode.KSU, "MapleSU_Normal");
+    NORMAL("normal", WorkMode.KSU, "chen Normal");
 
     companion object {
         /** 默认目标 = Ultra（全新安装 / 升级后无持久化值 / 坏值都落在这里）。 */

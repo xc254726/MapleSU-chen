@@ -389,7 +389,7 @@ fun saveLog(
     }
     return {
         val date = SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.US).format(Date())
-        launcher.launch("MapleSU_install_log_$date.log")
+        launcher.launch("chen_install_log_$date.log")
     }
 }
 

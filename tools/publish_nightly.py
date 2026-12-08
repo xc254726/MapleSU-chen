@@ -282,7 +282,7 @@ def publish(github, version, apk, directory):
     tag = version['releaseTag']
     if github.release(tag, optional=True) is not None or github.tag_sha(tag, optional=True) is not None:
         raise ValueError('Nightly archive already exists; inspect its recorded state before continuing')
-    apk_name = 'MapleSU-' + version['versionName'] + '.apk'
+    apk_name = 'chen-' + version['versionName'] + '.apk'  # chen 二改：产物名不再带上游品牌
     target = Path(directory, apk_name)
     shutil.copyfile(apk, target)
     raw = target.read_bytes()

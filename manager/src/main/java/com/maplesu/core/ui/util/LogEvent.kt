@@ -187,7 +187,7 @@ fun getBugreportFile(context: Context, includePrivileged: Boolean = true,
             pw.println("Sysname: ${uname.sysname}")
 
             if (includePrivileged) {
-                pw.println("MapleSU Runtime API: ${Natives.version}")
+                pw.println("chen Runtime API: ${Natives.version}")
                 pw.println("SafeMode: ${Natives.isSafeMode}")
                 pw.println("LKM: ${Natives.isLkmMode}")
             }
@@ -210,7 +210,7 @@ fun getBugreportFile(context: Context, includePrivileged: Boolean = true,
     val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH_mm")
     val current = LocalDateTime.now().format(formatter)
 
-    val targetFile = File(context.cacheDir, "MapleSU_bugreport_${current}_${bugreportDir.name.removePrefix("bugreport-")}.tar.gz")
+    val targetFile = File(context.cacheDir, "chen_bugreport_${current}_${bugreportDir.name.removePrefix("bugreport-")}.tar.gz")
     BugreportArchive.pack(bugreportDir, targetFile, emptyList())
 }
 

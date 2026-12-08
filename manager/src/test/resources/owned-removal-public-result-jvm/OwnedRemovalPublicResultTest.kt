@@ -17,7 +17,7 @@ class OwnedRemovalPublicResultTest {
         assertEquals(0, result.code)
         assertEquals(FlashOutcome.WRITTEN, result.outcome)
         assertTrue(result.showReboot)
-        assertEquals("- MapleSU environment changes removed. Reboot to apply it.", lines.last())
+        assertEquals("- chen environment changes removed. Reboot to apply it.", lines.last())
     }
 
     @Test fun ownedCompletionKeepsWrittenOutcomeAndDoesNotClaimStock() {
@@ -27,7 +27,7 @@ class OwnedRemovalPublicResultTest {
         assertEquals(0, result.code)
         assertEquals(FlashOutcome.WRITTEN, result.outcome)
         assertFalse(result.showReboot)
-        assertEquals("- MapleSU environment changes removed", lines.last())
+        assertEquals("- chen environment changes removed", lines.last())
     }
 
     @Test fun exactAndLegacyReceiptsRetainRestoreOutcomeAndLog() {

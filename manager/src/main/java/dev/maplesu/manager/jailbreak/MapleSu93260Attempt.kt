@@ -123,7 +123,7 @@ internal object MapleSu93260Attempt {
                         }
                     } else {
                         // Same manager check as upstream, directed at this installed package.
-                        val manager = Manager("maplesu", "MapleSU", context.packageName, KernelMap.KERNEL_UAPI,
+                        val manager = Manager("maplesu", "chen", context.packageName, KernelMap.KERNEL_UAPI,
                             "", 0L, "", "", 0L)
                         val flow = RootFlow(context, shell, manager, handover = {
                             checkActive()

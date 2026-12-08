@@ -34,8 +34,8 @@ class InstallTargetModeTest {
 
     @Test
     fun productNamesAreTheTwoUiNames() {
-        assertEquals("MapleSU_Ultra", InstallTargetMode.ULTRA.productName)
-        assertEquals("MapleSU_Normal", InstallTargetMode.NORMAL.productName)
+        assertEquals("chen Ultra", InstallTargetMode.ULTRA.productName)
+        assertEquals("chen Normal", InstallTargetMode.NORMAL.productName)
     }
 
     @Test

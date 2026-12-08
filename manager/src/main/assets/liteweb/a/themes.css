@@ -1,4 +1,4 @@
-/* MapleSU Ultra 网页管理器 · 适配自 7kimisu webadmin（GPL-3.0-or-later）。
+/* chen Ultra 网页管理器 · 适配自 7kimisu webadmin（GPL-3.0-or-later）。
    许可原文见 a/licenses/KernelSU-GPL-3.0.txt；改动见
    docs/development/lite-webadmin-frontend-adaptation.md。 */
 /* ══════════════════════════════════════════════════════════════════
@@ -10,7 +10,7 @@
      · Catppuccin  Mocha / Latte  —— MIT  © 2021 Catppuccin
      · Nord                        —— MIT  © 2016-present Sven Greb
      · Dracula（+ Alucard 浅色）   —— MIT  © 2023 Dracula Theme
-   MapleSU 深色 / 浅色 取自 App 的 Miuix 主题（miuix-ui 0.9.4 默认配色），
+   chen 深色 / 浅色 取自 App 的 Miuix 主题（miuix-ui 0.9.4 默认配色），
    保持与管理器本体一致；其余配色只换这组变量。
 
    用法：<html data-theme="mocha" data-scheme="dark">
@@ -18,7 +18,7 @@
         data-scheme: dark | light   （auto 时由脚本按系统偏好设置）
    ══════════════════════════════════════════════════════════════════ */
 
-/* ── 1. MapleSU 深色（默认，Miuix darkColorScheme）──
+/* ── 1. chen 深色（默认，Miuix darkColorScheme）──
    --bg=surface  --card=surfaceContainer  --accent=primary  --line=dividerLine */
 :root,
 [data-theme="7k"][data-scheme="dark"] {
@@ -52,7 +52,7 @@
   --spec:        rgba(255, 255, 255, .16);
 }
 
-/* ── 2. MapleSU 浅色（Miuix lightColorScheme）── */
+/* ── 2. chen 浅色（Miuix lightColorScheme）── */
 [data-theme="7k"][data-scheme="light"] {
   --bg:        #f7f7f7;
   --bg-soft:   #f0f0f0;
