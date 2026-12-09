@@ -149,12 +149,104 @@ proc_alive() {
     return 0
 }
 
+# 读一个「路径类」配置（去空白/换行）
+get_path_conf() {
+    local v
+    v=$(get_conf "$1" "")
+    v=$(printf '%s' "$v" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    printf '%s' "$v"
+}
+
 # 读脚本路径配置（去空白/换行）
 get_script_path() {
+    get_path_conf script_path.txt
+}
+
+# ---------- 独立脚本触发（打开应用 / 软重启） ----------
+#
+# 与「填内容」那条链完全解耦：不读 input.txt、不喂 stdin、不做屏幕输入，
+# 只是把配置好的脚本在后台跑一遍。日志与脚本输出统一进 script.log，
+# 方便用户在一个地方看「到底跑了没、报了什么错」。
+#
+# 同一时刻只允许同一个 tag 跑一份：上一次还没结束就跳过本次，
+# 否则进入应用来回切几次就会堆起一堆同样的脚本把机器拖住。
+
+trigger_alive() {
+    local pidf="$1" sp="$2" p
+    p=$(read_pid "$pidf")
+    [ -n "$p" ] || return 1
+    pid_matches "$p" "$sp"
+}
+
+run_detached_script() {
+    local tag="$1" sp="$2"
+    local slog="$CONF/script.log"
+    local pidf="$CONF/run/trigger_$tag.pid"
+
+    if [ -z "$sp" ]; then
+        log "trigger[$tag]: 未配置脚本路径，跳过"
+        return 0
+    fi
+    if [ ! -f "$sp" ]; then
+        log "trigger[$tag]: 脚本不存在 $sp"
+        return 0
+    fi
+    if trigger_alive "$pidf" "$sp"; then
+        log "trigger[$tag]: 上一次还在跑（pid=$(read_pid "$pidf")），本次跳过"
+        return 0
+    fi
+
+    mkdir -p "$CONF/run" 2>/dev/null
+    # 日志超 256KB 先裁一刀，避免长期跑把 /data 撑满
+    if [ -f "$slog" ]; then
+        local sz
+        sz=$(wc -c < "$slog" 2>/dev/null | tr -d ' ')
+        if [ -n "$sz" ] && [ "$sz" -gt 262144 ]; then
+            tail -n 300 "$slog" > "$slog.tmp" 2>/dev/null && mv -f "$slog.tmp" "$slog" 2>/dev/null
+        fi
+    fi
+    echo "===== $(date '+%m-%d %H:%M:%S') trigger[$tag] 执行 $sp =====" >> "$slog" 2>/dev/null
+
+    if command -v setsid >/dev/null 2>&1; then
+        setsid sh "$sp" </dev/null >> "$slog" 2>&1 &
+    else
+        nohup sh "$sp" </dev/null >> "$slog" 2>&1 &
+    fi
+    echo "$!" > "$pidf" 2>/dev/null
+    log "trigger[$tag]: 已启动 $sp（pid=$!，输出见 script.log）"
+    return 0
+}
+
+# 软重启检测的基准快照：记录「这次开机 + 这个 system_server」。
+# boot.sh 每次执行都会刷新它；安装/升级脚本时也写一次 ——
+# 否则升级后的第一次软重启因为没有基准，会被当成「不知道是不是软重启」而跳过。
+write_boot_mark() {
+    local b p s
+    b=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r\n')
+    [ -z "$b" ] && return 0
+    p=$(pidof system_server 2>/dev/null | awk '{print $1}')
+    [ -z "$p" ] && p=$(ps -A 2>/dev/null | awk '/system_server/{print $2; exit}')
+    [ -z "$p" ] && return 0
+    s=$(sed 's/.*) //' "/proc/$p/stat" 2>/dev/null | awk '{print $20}')
+    [ -z "$s" ] && return 0
+    mkdir -p "$CONF/run" 2>/dev/null
+    echo "$b $s $p" > "$CONF/run/last_boot.mark" 2>/dev/null
+}
+
+# 软重启后触发用：由 boot.sh 在系统起来之后调用，先给系统几秒稳定时间
+run_wake_script() {
     local sp
-    sp=$(get_conf script_path.txt "")
-    sp=$(printf '%s' "$sp" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-    printf '%s' "$sp"
+    sp=$(get_path_conf reboot_script_path.txt)
+    [ -z "$sp" ] && { log "trigger[reboot]: 未配置软重启脚本，跳过"; return 0; }
+    [ -f "$sp" ] || { log "trigger[reboot]: 脚本不存在 $sp"; return 0; }
+
+    local wait
+    wait=$(get_conf reboot_script_delay.txt 5 | tr -dc '0-9')
+    [ -z "$wait" ] && wait=5
+    [ "$wait" -gt 120 ] && wait=120
+    log "trigger[reboot]: 软重启完成，${wait}s 后执行 $sp"
+    sleep "$wait"
+    run_detached_script reboot "$sp"
 }
 
 # 执行用户指定的 sh 脚本（同步：等脚本整段跑完才返回）

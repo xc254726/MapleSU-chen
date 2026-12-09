@@ -151,6 +151,18 @@ while true; do
             continue
         fi
 
+        # 独立开关：打开指定应用就跑一次脚本（不喂输入、不做屏幕输入）
+        # 如果这里配的脚本和「填内容」用的主脚本是同一个，交给下面的 run_flow 执行，
+        # 避免同一次进入把同一个脚本跑两遍。
+        if [ "$(get_conf script_on_app 0)" = "1" ]; then
+            app_sp=$(get_path_conf app_script_path.txt)
+            main_sp=$(get_script_path)
+            if [ -n "$app_sp" ] && [ "$app_sp" != "$main_sp" ]; then
+                log "== 打开应用触发脚本: $CUR"
+                run_detached_script app "$app_sp"
+            fi
+        fi
+
         run_flow "$CUR"
         FIRED="$CUR"
         LAST_PKG="$CUR"

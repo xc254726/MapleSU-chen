@@ -29,12 +29,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -99,7 +101,7 @@ private const val CONF_DIR = "/data/adb/auto_input"
 private const val BIN_DIR = "$CONF_DIR/bin"
 private const val BOOT_SCRIPT = "/data/adb/service.d/chen-auto-input.sh"
 private const val LATE_LOAD_SCRIPT = "/data/adb/late-load.d/chen-auto-input.sh"
-private const val BUNDLED_VERSION = "31"
+private const val BUNDLED_VERSION = "32"
 
 private val SCRIPT_NAMES = listOf(
     "common.sh",
@@ -135,12 +137,21 @@ echo
 echo @@SP
 cat ${'$'}CONF/script_path.txt 2>/dev/null
 echo
+echo @@ASP
+cat ${'$'}CONF/app_script_path.txt 2>/dev/null
+echo
+echo @@RSP
+cat ${'$'}CONF/reboot_script_path.txt 2>/dev/null
+echo
 echo @@SHOW
 echo "delay=${'$'}(cat ${'$'}CONF/delay.txt 2>/dev/null)"
 echo "speed=${'$'}(cat ${'$'}CONF/speed.txt 2>/dev/null)"
 echo "interval=${'$'}(cat ${'$'}CONF/min_interval.txt 2>/dev/null)"
 echo "mode=${'$'}(cat ${'$'}CONF/input_mode.txt 2>/dev/null)"
 echo "keep=${'$'}(cat ${'$'}CONF/keep_script.txt 2>/dev/null)"
+echo "app_on=${'$'}(cat ${'$'}CONF/script_on_app.txt 2>/dev/null)"
+echo "reboot_on=${'$'}(cat ${'$'}CONF/script_on_softreboot.txt 2>/dev/null)"
+echo "reboot_delay=${'$'}(cat ${'$'}CONF/reboot_script_delay.txt 2>/dev/null)"
 """
 
 private const val TEST_INPUT_SCRIPT = """
@@ -189,6 +200,14 @@ private data class AutoInputConfig(
     val minInterval: Int = 8,
     val mode: String = "screen",
     val keepScript: Boolean = true,
+    /** 独立开关：进入监听列表里的应用就跑一次脚本（与填内容互不影响）。 */
+    val appScriptOn: Boolean = false,
+    val appScriptPath: String = "",
+    /** 独立开关：软重启完成后跑一次脚本。 */
+    val rebootScriptOn: Boolean = false,
+    val rebootScriptPath: String = "",
+    /** 软重启后等几秒再执行（系统刚起来时 am / input 容易扑空）。 */
+    val rebootDelaySec: Int = 5,
 )
 
 private data class PmApp(
@@ -275,6 +294,15 @@ private fun installScripts(context: Context): String {
         append("[ -f $CONF_DIR/keep_script.txt ] || echo 1 > $CONF_DIR/keep_script.txt\n")
         append("[ -f $CONF_DIR/order.txt ] || echo script_first > $CONF_DIR/order.txt\n")
         append("[ -f $CONF_DIR/status ] || echo 1 > $CONF_DIR/status\n")
+        // 两个独立脚本触发开关（打开应用 / 软重启），默认关闭，老用户升级后行为不变
+        append("[ -f $CONF_DIR/script_on_app.txt ] || echo 0 > $CONF_DIR/script_on_app.txt\n")
+        append("[ -f $CONF_DIR/script_on_softreboot.txt ] || echo 0 > $CONF_DIR/script_on_softreboot.txt\n")
+        append("[ -f $CONF_DIR/app_script_path.txt ] || : > $CONF_DIR/app_script_path.txt\n")
+        append("[ -f $CONF_DIR/reboot_script_path.txt ] || : > $CONF_DIR/reboot_script_path.txt\n")
+        append("[ -f $CONF_DIR/reboot_script_delay.txt ] || echo 5 > $CONF_DIR/reboot_script_delay.txt\n")
+        // 写一次软重启检测的基准快照：升级后的第一次软重启也要能认出来
+        append(". $BIN_DIR/common.sh 2>/dev/null\n")
+        append("write_boot_mark 2>/dev/null\n")
         append("chmod 755 $CONF_DIR 2>/dev/null\n")
         append("[ -s $CONF_DIR/pkg.txt ] && [ -n \"\$(tail -c1 $CONF_DIR/pkg.txt 2>/dev/null)\" ] && echo >> $CONF_DIR/pkg.txt\n")
         append("[ \"\$(cat $CONF_DIR/speed.txt 2>/dev/null | tr -dc '0-9')\" = \"0\" ] && echo 3 > $CONF_DIR/speed.txt\n")
@@ -319,6 +347,7 @@ private fun parseConfig(raw: String): AutoInputConfig {
         sections["SHOW"]?.toString()?.lineSequence()
             ?.firstOrNull { it.startsWith("$key=") }
             ?.removePrefix("$key=")?.trim()?.takeIf { it.isNotEmpty() } ?: ""
+    fun flag(key: String): Boolean = str(key) == "1"
 
     return AutoInputConfig(
         pkgs = text("PKG").lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList(),
@@ -329,6 +358,11 @@ private fun parseConfig(raw: String): AutoInputConfig {
         minInterval = num("interval", 8),
         mode = str("mode").ifEmpty { "screen" },
         keepScript = true,
+        appScriptOn = flag("app_on"),
+        appScriptPath = text("ASP").trim(),
+        rebootScriptOn = flag("reboot_on"),
+        rebootScriptPath = text("RSP").trim(),
+        rebootDelaySec = num("reboot_delay", 5).coerceIn(0, 120),
     )
 }
 
@@ -349,6 +383,8 @@ fun AutoInputScreen() {
     var showAppPicker by remember { mutableStateOf(false) }
     var showInputEditor by remember { mutableStateOf(false) }
     var showScriptEditor by remember { mutableStateOf(false) }
+    var showAppScriptEditor by remember { mutableStateOf(false) }
+    var showRebootScriptEditor by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var numberKind by remember { mutableStateOf<NumberKind?>(null) }
     var logText by remember { mutableStateOf("") }
@@ -386,6 +422,11 @@ fun AutoInputScreen() {
             writeFile("$CONF_DIR/input_mode.txt", "script")
             writeFile("$CONF_DIR/keep_script.txt", "1")
             writeFile("$CONF_DIR/order.txt", "script_first")
+            writeFile("$CONF_DIR/script_on_app.txt", if (next.appScriptOn) "1" else "0")
+            writeFile("$CONF_DIR/script_on_softreboot.txt", if (next.rebootScriptOn) "1" else "0")
+            writeFile("$CONF_DIR/app_script_path.txt", next.appScriptPath)
+            writeFile("$CONF_DIR/reboot_script_path.txt", next.rebootScriptPath)
+            writeFile("$CONF_DIR/reboot_script_delay.txt", next.rebootDelaySec.toString())
         }
         config = next
         busy = false
@@ -692,6 +733,49 @@ fun AutoInputScreen() {
                 }
             }
 
+            item { SectionTitle("脚本触发") }
+
+            item {
+                TriggerRow(
+                    icon = Icons.Outlined.Apps,
+                    title = "打开应用时执行脚本",
+                    subtitle = config.appScriptPath.ifBlank { "还没选脚本，点这里设置" },
+                    checked = config.appScriptOn,
+                    onCheckedChange = { on ->
+                        if (on && config.appScriptPath.isBlank()) showAppScriptEditor = true
+                        else scope.launch { persist(config.copy(appScriptOn = on)) }
+                    },
+                    onClick = { showAppScriptEditor = true },
+                )
+            }
+
+            item {
+                TriggerRow(
+                    icon = Icons.Outlined.RestartAlt,
+                    title = "软重启后执行脚本",
+                    subtitle = config.rebootScriptPath.ifBlank { "还没选脚本，点这里设置" },
+                    checked = config.rebootScriptOn,
+                    onCheckedChange = { on ->
+                        if (on && config.rebootScriptPath.isBlank()) showRebootScriptEditor = true
+                        else scope.launch { persist(config.copy(rebootScriptOn = on)) }
+                    },
+                    onClick = { showRebootScriptEditor = true },
+                )
+            }
+
+            item {
+                ParamRow("软重启后等", "${config.rebootDelaySec} 秒") { numberKind = NumberKind.RebootDelay }
+            }
+
+            item {
+                EmptyCard(
+                    "脚本怎么跑",
+                    "两个开关都用 root 直接跑脚本，路径要写绝对路径（例：/data/adb/auto_input/myscript.sh），" +
+                        "先把文件放进去、chmod 755 再填。输出记在 /data/adb/auto_input/script.log。" +
+                        "「打开应用时执行」需要上面的总开关是开着的；「软重启后执行」不看总开关。",
+                )
+            }
+
             item { SectionTitle("节奏") }
 
             item {
@@ -801,11 +885,52 @@ fun AutoInputScreen() {
         )
     }
 
+    if (showAppScriptEditor) {
+        TextEditorDialog(
+            title = "打开应用时执行的脚本",
+            initial = config.appScriptPath,
+            allowEmpty = true,
+            singleLine = true,
+            onDismiss = { showAppScriptEditor = false },
+            onConfirm = { text ->
+                showAppScriptEditor = false
+                val path = text.trim()
+                scope.launch {
+                    persist(
+                        config.copy(
+                            appScriptPath = path,
+                            // 刚设完路径就直接生效，省得用户再回头点一次开关
+                            appScriptOn = path.isNotEmpty(),
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    if (showRebootScriptEditor) {
+        TextEditorDialog(
+            title = "软重启后执行的脚本",
+            initial = config.rebootScriptPath,
+            allowEmpty = true,
+            singleLine = true,
+            onDismiss = { showRebootScriptEditor = false },
+            onConfirm = { text ->
+                showRebootScriptEditor = false
+                val path = text.trim()
+                scope.launch {
+                    persist(config.copy(rebootScriptPath = path, rebootScriptOn = path.isNotEmpty()))
+                }
+            },
+        )
+    }
+
     numberKind?.let { kind ->
         val (title, current, min, max) = when (kind) {
             NumberKind.Delay -> Quad("切过去后等几秒", config.delaySec, 0, 120)
             NumberKind.Speed -> Quad("每条之间停几秒", config.speedSec, 1, 120)
             NumberKind.Interval -> Quad("两次执行最少隔几秒", config.minInterval, 1, 3600)
+            NumberKind.RebootDelay -> Quad("软重启后等几秒再执行", config.rebootDelaySec, 0, 120)
         }
         NumberDialog(
             title = title,
@@ -821,6 +946,7 @@ fun AutoInputScreen() {
                             NumberKind.Delay -> config.copy(delaySec = value)
                             NumberKind.Speed -> config.copy(speedSec = value.coerceAtLeast(1))
                             NumberKind.Interval -> config.copy(minInterval = value)
+                            NumberKind.RebootDelay -> config.copy(rebootDelaySec = value)
                         },
                     )
                 }
@@ -868,7 +994,7 @@ fun AutoInputScreen() {
 
 private data class Quad(val title: String, val value: Int, val min: Int, val max: Int)
 
-private enum class NumberKind { Delay, Speed, Interval }
+private enum class NumberKind { Delay, Speed, Interval, RebootDelay }
 
 /** 主卡：黑底白猫，跟桌面图标一套配色。 */
 @Composable
@@ -1004,6 +1130,37 @@ private fun RowCard(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
+        )
+    }
+}
+
+/** 带独立开关的行：整行点开是设脚本路径，右边开关单独控制启停。 */
+@Composable
+private fun TriggerRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onClick: () -> Unit,
+) {
+    RowCard(onClick = onClick) {
+        IconBadge(icon)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(
+                subtitle,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.padding(start = 8.dp),
         )
     }
 }

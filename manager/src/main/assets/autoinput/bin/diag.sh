@@ -16,6 +16,8 @@ echo "监听开关  : $(get_conf status 1)"
 echo "等待秒数  : $(get_conf delay.txt 5)"
 echo "输入间隔  : $(get_conf speed.txt 3)"
 echo "执行顺序  : $(get_conf order.txt script_first)"
+echo "打开应用脚本: $(get_conf script_on_app 0) | $(get_path_conf app_script_path.txt)"
+echo "软重启脚本  : $(get_conf script_on_softreboot 0) | $(get_path_conf reboot_script_path.txt) | 等待 $(get_conf reboot_script_delay.txt 5)s"
 echo "ADBKeyboard: $(has_adbkeyboard && echo 已安装 || echo 未安装)"
 
 BIN=$(resolve_input)
