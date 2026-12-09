@@ -536,6 +536,34 @@ fun AutoInputScreen() {
         }
     }
 
+    // 两个脚本开关只写自己那个文件：daemon 每轮实时读，boot.sh 下次软重启读，
+    // 不需要走全量 persist（那样切一次开关要写十来个文件，体感很钝）。
+    val toggleAppScript: (Boolean) -> Unit = { on ->
+        scope.launch {
+            busy = true
+            withContext(Dispatchers.IO) {
+                writeFile("$CONF_DIR/script_on_app.txt", if (on) "1" else "0")
+            }
+            config = config.copy(appScriptOn = on)
+            busy = false
+            snackBarHost.showSnackbar(if (on) "进入选中的应用就会跑脚本" else "已关闭：进入应用跑脚本")
+        }
+    }
+
+    val toggleRebootScript: (Boolean) -> Unit = { on ->
+        scope.launch {
+            busy = true
+            withContext(Dispatchers.IO) {
+                writeFile("$CONF_DIR/script_on_softreboot.txt", if (on) "1" else "0")
+            }
+            config = config.copy(rebootScriptOn = on)
+            busy = false
+            snackBarHost.showSnackbar(
+                if (on) "软重启后会跑脚本（下次软重启开始生效）" else "已关闭：软重启跑脚本",
+            )
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackBarHost) },
         topBar = {
@@ -742,8 +770,11 @@ fun AutoInputScreen() {
                     subtitle = config.appScriptPath.ifBlank { "还没选脚本，点这里设置" },
                     checked = config.appScriptOn,
                     onCheckedChange = { on ->
-                        if (on && config.appScriptPath.isBlank()) showAppScriptEditor = true
-                        else scope.launch { persist(config.copy(appScriptOn = on)) }
+                        if (on && config.appScriptPath.isBlank()) {
+                            showAppScriptEditor = true
+                        } else {
+                            toggleAppScript(on)
+                        }
                     },
                     onClick = { showAppScriptEditor = true },
                 )
@@ -756,8 +787,11 @@ fun AutoInputScreen() {
                     subtitle = config.rebootScriptPath.ifBlank { "还没选脚本，点这里设置" },
                     checked = config.rebootScriptOn,
                     onCheckedChange = { on ->
-                        if (on && config.rebootScriptPath.isBlank()) showRebootScriptEditor = true
-                        else scope.launch { persist(config.copy(rebootScriptOn = on)) }
+                        if (on && config.rebootScriptPath.isBlank()) {
+                            showRebootScriptEditor = true
+                        } else {
+                            toggleRebootScript(on)
+                        }
                     },
                     onClick = { showRebootScriptEditor = true },
                 )
