@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="reboot_request_failed">重启未执行，请稍后重试。</string>
+    <!-- 软重启开关打开后，重启菜单第一项换成软重启；原来那个完整重启降到第二项。 -->
+    <string name="reboot_hard">重启（完整重启）</string>
+    <!-- 快捷设置磁贴名称。 -->
+    <string name="qs_soft_reboot">软重启</string>
 </resources>

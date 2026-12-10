@@ -40,6 +40,16 @@ fun isSoftRebootPreferred(): Boolean =
     Natives.isLateLoadMode || SettingsPrefsRouter(ksuApp).prefs()
         .getBoolean(KEY_USE_SOFT_REBOOT, false)
 
+/**
+ * 只读设置里的开关本身，不叠加 late-load 的强制偏好。
+ *
+ * 重启菜单这种「用户当场挑选」的场景用这个：菜单里本来就把硬重启/软重启都列着，
+ * 拿 late-load 强制值去改菜单排序，会让用户关掉开关也回不到原样，等于开关失效。
+ */
+fun isSoftRebootSettingOn(): Boolean = runCatching {
+    SettingsPrefsRouter(ksuApp).prefs().getBoolean(KEY_USE_SOFT_REBOOT, false)
+}.getOrDefault(false)
+
 class SettingsRepositoryImpl : SettingsRepository {
 
     private companion object {

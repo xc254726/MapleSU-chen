@@ -27,8 +27,12 @@ data class RebootListOption(
     val reason: String,
 )
 
+/**
+ * @param preferSoftReboot 打开「使用软重启代替重启」后，菜单第一项就是软重启，
+ * 硬重启降到第二项 —— 手感和系统电源菜单的「重启」一致，但内核不重新加载。
+ */
 @Composable
-fun getRebootListOption(): List<RebootListOption> {
+fun getRebootListOption(preferSoftReboot: Boolean = false): List<RebootListOption> {
     val pm = LocalContext.current.getSystemService(Context.POWER_SERVICE) as PowerManager?
 
     @Suppress("DEPRECATION")
@@ -36,11 +40,16 @@ fun getRebootListOption(): List<RebootListOption> {
         .getOrDefault(false)
 
     return buildList {
-        add(RebootListOption(R.string.reboot, ""))
+        if (preferSoftReboot) {
+            add(RebootListOption(R.string.reboot_soft, "soft_reboot"))
+            add(RebootListOption(R.string.reboot_hard, ""))
+        } else {
+            add(RebootListOption(R.string.reboot, ""))
+        }
         if (isRebootingUserspaceSupported) {
             add(RebootListOption(R.string.reboot_userspace, "userspace"))
         }
-        add(RebootListOption(R.string.reboot_soft, "soft_reboot"))
+        if (!preferSoftReboot) add(RebootListOption(R.string.reboot_soft, "soft_reboot"))
         add(RebootListOption(R.string.reboot_recovery, "recovery"))
         add(RebootListOption(R.string.reboot_bootloader, "bootloader"))
         add(RebootListOption(R.string.reboot_download, "download"))
