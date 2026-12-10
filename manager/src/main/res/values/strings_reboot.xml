@@ -1,8 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="reboot_request_failed">Restart did not start. Please try again.</string>
-    <!-- With the soft-restart switch on, the menu leads with a soft restart. -->
-    <string name="reboot_hard">Reboot (full)</string>
-    <!-- Quick settings tile label. -->
-    <string name="qs_soft_reboot">Soft restart</string>
 </resources>

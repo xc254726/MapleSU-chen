@@ -208,21 +208,6 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- 快捷设置磁贴「软重启」：下拉通知栏一点即重启用户空间，内核不重新加载。
-             系统电源菜单的「重启」由 SystemUI 直连 PowerManagerService，拦不住，
-             所以把等价动作放到磁贴上；磁贴可在系统快捷设置里随时添加/移除。 -->
-        <service
-            android:name="com.maplesu.core.ui.util.SoftRebootTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_qs_soft_reboot"
-            android:label="@string/qs_soft_reboot"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:ignore="ExportedService">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
         <receiver
             android:name=".magica.BootCompletedReceiver"
             android:directBootAware="true"

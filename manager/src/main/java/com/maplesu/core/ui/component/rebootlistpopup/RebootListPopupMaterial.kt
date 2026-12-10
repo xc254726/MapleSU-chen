@@ -16,11 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.maplesu.core.R
-import com.maplesu.core.data.repository.isSoftRebootSettingOn
 
 @Composable
-fun RebootDropdownItems(preferSoftReboot: Boolean = false, onItemClick: (String) -> Unit) {
-    val options = getRebootListOption(preferSoftReboot)
+fun RebootDropdownItems(onItemClick: (String) -> Unit) {
+    val options = getRebootListOption()
     options.forEachIndexed { index, option ->
         SelectableDropdownMenuItem(
             selected = false,
@@ -36,9 +35,6 @@ fun RebootListPopupMaterial(lateLoad: Boolean = false) {
     var expanded by remember { mutableStateOf(false) }
 
     val onReboot = rememberRebootAction(lateLoad)
-    // 跟随设置里的「使用软重启代替重启」：开了就把菜单第一项换成软重启。
-    // 只读设置本身，不叠加 late-load 强制值 —— 否则关掉开关菜单也回不到原样。
-    val preferSoftReboot = remember { runCatching { isSoftRebootSettingOn() }.getOrDefault(false) }
 
     IconButton(onClick = { expanded = true }) {
         Icon(
@@ -52,7 +48,7 @@ fun RebootListPopupMaterial(lateLoad: Boolean = false) {
         onDismissRequest = { expanded = false }
     ) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
-            RebootDropdownItems(preferSoftReboot = preferSoftReboot) { reason ->
+            RebootDropdownItems { reason ->
                 expanded = false
                 onReboot(reason)
             }

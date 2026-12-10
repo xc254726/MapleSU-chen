@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.maplesu.core.R
-import com.maplesu.core.data.repository.isSoftRebootSettingOn
 import com.maplesu.core.ui.component.ListPopupDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -26,8 +25,6 @@ fun RebootListPopupMiuix(
 ) {
     val showTopPopup = remember { mutableStateOf(false) }
     val onReboot = rememberRebootAction(lateLoad)
-    // 同上：开了「使用软重启代替重启」就把菜单第一项换成软重启。
-    val preferSoftReboot = remember { runCatching { isSoftRebootSettingOn() }.getOrDefault(false) }
     IconButton(
         modifier = modifier,
         onClick = { showTopPopup.value = true },
@@ -47,7 +44,7 @@ fun RebootListPopupMiuix(
             showTopPopup.value = false
         },
         content = {
-            val rebootOptions = getRebootListOption(preferSoftReboot)
+            val rebootOptions = getRebootListOption()
 
             ListPopupColumn {
                 rebootOptions.forEachIndexed { idx, option ->
