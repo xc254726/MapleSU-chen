@@ -1336,7 +1336,10 @@ private fun installStockTarget(
                 )
                 val message = ksuApp.getString(R.string.install_image_saved, saved)
                 onStdout(message)
-                return FlashResult(0, "", false, FlashOutcome.SAVED_ONLY, outputPath = saved)
+                // 选文件结果页不显示日志，这句得走 message 才看得见。
+                val notice = if (target == InstallTargetMode.ULTRA && partition == "init_boot")
+                    ksuApp.getString(R.string.install_boot_ultra_init_notice) else ""
+                return FlashResult(0, notice, false, FlashOutcome.SAVED_ONLY, outputPath = saved)
             } catch (stop: InstallBuildStopped) {
                 if (stop.result.code == 0) onStdout(stop.result.err) else onStderr(stop.result.err)
                 return stop.result
