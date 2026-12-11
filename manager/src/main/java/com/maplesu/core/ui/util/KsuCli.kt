@@ -907,6 +907,14 @@ fun installBoot(
         ksuApp.contentResolver.openInputStream(uri)?.use(
             dev.maplesu.manager.installer.InstallPartitionPolicy::imagePartition)
     }.getOrNull() }
+    // 选进来的镜像读不出分区（不是合法的 Android boot/init_boot 容器）就直接报错。
+    // 以前这里会静默回落到 Ultra 默认的 boot：把 init_boot 当 boot 修补、再刷进 init_boot，
+    // 结果就是「修补成功但进不去系统」。宁可停下让用户重新导出原镜像。
+    if (bootUri != null && imageCarrier == null) {
+        val message = ksuApp.getString(R.string.install_image_partition_unrecognized)
+        onStderr(message)
+        return FlashResult(78, message, false, FlashOutcome.FAILED, installationSubmitted = false)
+    }
     // Explicit targets reach the transaction without a separate discovery/root-token session.
     val discoveredTarget = if (bootUri == null && partition.isNullOrBlank() &&
         requestedTarget == InstallTargetMode.NORMAL) {
@@ -1180,6 +1188,27 @@ private fun installStockTarget(
         onStdout(ksuApp.getString(R.string.install_image_installed))
         return FlashResult(0, "", true, FlashOutcome.WRITTEN, bootCandidate = bootCandidate)
     }
+    /**
+     * 产物和源镜像必须是同一种结构，否则刷进目标分区开不了机。
+     *
+     * 只查两条硬规则，避免误伤既有的 boot / init_boot 双载体流程：
+     * - 源是 init_boot（无内核）→ 产物也必须无内核：给 init_boot 塞内核等于把 boot 结构
+     *   刷进 init_boot，系统起不来；
+     * - 源是 boot（有内核）→ 产物必须仍有内核：没有内核的 boot 分区同样起不来。
+     */
+    fun verifyCandidateCarrier(source: File, candidate: InstallCandidateImage) {
+        val src = runCatching { dev.maplesu.image.BootImageInspector.inspect(source) }.getOrNull() ?: return
+        val out = runCatching { dev.maplesu.image.BootImageInspector.inspect(candidate.image) }.getOrNull() ?: return
+        val broken = (src.kernelSize == 0L && candidate.partition == "init_boot" && out.kernelSize > 0L) ||
+            (src.kernelSize > 0L && candidate.partition == "boot" && out.kernelSize == 0L)
+        if (!broken) return
+        val actual = if (out.kernelSize > 0L) "boot" else "init_boot"
+        val message = ksuApp.getString(R.string.install_boot_partition_mismatch, candidate.partition, actual)
+        onStderr(message)
+        dev.maplesu.manager.ksu.KsuLog.record("candidate-partition-mismatch",
+            "requested=${candidate.partition} actual=$actual src=$source sha=${candidate.sha256}")
+        throw InstallBuildStopped(FlashResult(78, message, false, FlashOutcome.FAILED))
+    }
     fun buildPatched(source: File,
         recoveredDeployment: dev.maplesu.manager.ultrakernel.UltraKernelDeploymentNamespace? = null,
         explicitArtifact: dev.maplesu.image.UltraInitBootProducer.Artifact? = null): InstallCandidateImage {
@@ -1220,7 +1249,7 @@ private fun installStockTarget(
                 }
                 is UltraImageBuild.Refused -> throw InstallBuildStopped(
                     FlashResult(built.code, built.message, false, FlashOutcome.FAILED))
-            }.also { bootCandidate = it }
+            }.also { bootCandidate = it }.also { verifyCandidateCarrier(source, it) }
         }
         val daemon = File(ksuApp.applicationInfo.nativeLibraryDir, "libksud_ksu.so")
         val session = if (!exportOnly && ModeRuntime.active != null) ModeSwitchRootSession(ksuApp).also {
@@ -1257,10 +1286,11 @@ private fun installStockTarget(
                     "${ksuApp.getString(R.string.install_image_patch_failed)} [${result.code}] ${result.detail}",
                     false, FlashOutcome.FAILED))
             }
-        }.also { bootCandidate = it }
+        }.also { bootCandidate = it }.also { verifyCandidateCarrier(source, it) }
     }
     fun build(source: File): InstallCandidateImage {
         val patched = buildPatched(source)
+        verifyCandidateCarrier(source, patched)
         val compatible = if (dev.maplesu.manager.installer.VivoCompatibility.deviceSupported())
             dev.maplesu.manager.installer.VivoCompatibility.prepareFiles(ksuApp, target.workMode, patched, vivoInputs, onStdout)
             else patched
@@ -1268,8 +1298,17 @@ private fun installStockTarget(
     }
     fun publish(candidate: InstallCandidateImage): String {
         onStage(InstallStage.EXPORTING)
+        if (target == InstallTargetMode.ULTRA && candidate.partition == "init_boot") {
+            // Ultra 的 init_boot 载体是在 init_boot 的 ramdisk 里挂内核桥（handoff/bridge），
+            // 不是原厂 ramdisk 的等价物：单独刷进去能不能开机取决于本机 KMI 的桥实现。
+            // 这句必须说清楚，否则用户刷完起不来也不知道该换哪条路。
+            onStdout(ksuApp.getString(R.string.install_boot_ultra_init_notice))
+        }
         if (!lenovoSigning.enabled && candidate.compatibilityImages.isEmpty())
-            return dev.maplesu.manager.BootCandidatePublisher.publish(ksuApp, candidate.image, candidate.sha256)
+            // 文件名带上真实分区：以前只写 sha，用户看不出这是 boot 还是 init_boot，
+            // 拿去刷错分区开不了机。导出的名字就是刷写依据。
+            return dev.maplesu.manager.BootCandidatePublisher.publish(ksuApp, candidate.image, candidate.sha256,
+                "maplesu-patched-${candidate.partition}-${candidate.sha256.take(12)}.img")
         val images = linkedMapOf(candidate.partition to candidate.image).apply {
             putAll(signing.companions(candidate.partition))
             putAll(candidate.compatibilityImages.mapValues { it.value.image })
@@ -1645,7 +1684,8 @@ private fun installBootFromChosenImage(
 
     // ⑤ 只出候选（S6 SAVED_ONLY）
     val saved = dev.maplesu.manager.BootCandidatePublisher.publish(
-        ksuApp, built.image, built.bootSha256)
+        ksuApp, built.image, built.bootSha256,
+        "maplesu-patched-${built.partition}-${built.bootSha256.take(12)}.img")
     onStdout(ksuApp.getString(R.string.install_image_saved, saved))
     val reason = if (mismatch) {
         ksuApp.getString(R.string.install_boot_saved_release_mismatch, built.release,

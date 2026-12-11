@@ -48,7 +48,7 @@
     <string name="install_boot_stage_writing">正在写入 boot 分区…</string>
     <string name="install_boot_stage_awaiting_reboot">已写入，需要重启</string>
     <string name="install_boot_outcome_written">修补后的 Ultra boot 已写入 boot 分区。</string>
-    <string name="install_boot_outcome_saved_only">只生成了修补后的 boot 镜像，没有写入任何分区。</string>
+    <string name="install_boot_outcome_saved_only">只生成了修补后的镜像，没有写入任何分区。文件名里的分区就是该刷的位置。</string>
     <string name="install_boot_outcome_already_patched">该 boot 镜像已经包含 Ultra 内核。</string>
     <string name="install_boot_outcome_restored">写入失败，已还原原始镜像。</string>
     <string name="install_boot_outcome_recovery_required">写入失败且回滚也失败，需要救援。</string>
@@ -65,6 +65,8 @@
     <string name="install_boot_generate_failed">该内核的补丁集生成失败（%1$s）</string>
     <string name="install_boot_non_stock_image">当前镜像非原厂镜像，请更换后重新修补（%1$s）</string>
     <string name="install_boot_saved_no_root">没有 boot 分区访问权限；已只生成修补镜像。</string>
+    <string name="install_boot_partition_mismatch">修补出来的镜像和分区对不上：要的是 %1$s，产物是 %2$s 结构。已停止，没有导出也没有写入。</string>
+    <string name="install_boot_ultra_init_notice">Ultra 的 init_boot 载体是在 init_boot 的 ramdisk 里挂内核桥，不是原厂 ramdisk 的等价物；单独刷入能否开机取决于本机 KMI 的桥实现。刷完起不来就恢复原镜像，改用 Normal（KSU LKM）修补 init_boot。</string>
     <string name="install_boot_saved_no_transaction">当前入口无法直接写入分区；已只生成修补镜像。</string>
     <string name="install_boot_saved_release_mismatch">该镜像对应内核 %1$s，而设备当前内核是 %2$s；已只生成修补镜像。</string>
     <string name="install_paired_boot_title">配套 boot 镜像</string>

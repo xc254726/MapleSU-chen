@@ -39,7 +39,9 @@ class InstallPartitionTest {
         }
         assertEquals(InstallPartition.BOOT, InstallPartitionPolicy.imagePartition(header(123, 0, 4)))
         assertEquals(InstallPartition.INIT_BOOT, InstallPartitionPolicy.imagePartition(header(0, 123, 4)))
-        assertNull(InstallPartitionPolicy.imagePartition(header(0, 123, 3)))
+        // v3 的 kernel 为空镜像同样是 init_boot：版本号不参与「是不是 init_boot」的判定。
+        assertEquals(InstallPartition.INIT_BOOT, InstallPartitionPolicy.imagePartition(header(0, 123, 3)))
+        assertNull(InstallPartitionPolicy.imagePartition(header(0, 0, 4)))
         assertNull(InstallPartitionPolicy.imagePartition("070701".toByteArray()))
     }
 

@@ -5,6 +5,7 @@
     <string name="install_image_analyzing">- 正在分析启动镜像</string>
     <string name="install_image_verified">- 镜像校验完成</string>
     <string name="install_image_saved">- 修补镜像已保存到 %1$s</string>
+    <string name="install_image_partition_unrecognized">这个镜像读不出 boot 头，认不出它是 boot 还是 init_boot。请重新导出本机固件的 boot.img 或 init_boot.img 再修补，不要用改名过或没导完整的文件。</string>
     <string name="install_image_writing">- 正在安装启动镜像</string>
     <string name="install_image_installed">- 安装完成，重启后即可使用 chen</string>
     <string name="install_already_installed">- chen 已安装，当前启动镜像与已验证候选一致，chen Root 权限正常</string>

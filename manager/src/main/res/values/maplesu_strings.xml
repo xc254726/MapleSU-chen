@@ -7,6 +7,7 @@
     <string name="install_image_analyzing">- Analyzing boot image</string>
     <string name="install_image_verified">- Image verified</string>
     <string name="install_image_saved">- Patched image saved to %1$s</string>
+    <string name="install_image_partition_unrecognized">This image has no readable Android boot header, so it cannot be identified as boot or init_boot. Export the stock boot.img or init_boot.img for this firmware again and retry.</string>
     <string name="install_image_writing">- Installing boot image</string>
     <string name="install_image_installed">- Installation complete. Reboot to use chen.</string>
     <string name="install_already_installed">- chen is already installed. The current boot matches a verified candidate and chen root access is working.</string>

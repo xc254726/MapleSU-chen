@@ -5,6 +5,7 @@
     <string name="install_image_analyzing">- 正在分析啟動映像</string>
     <string name="install_image_verified">- 映像驗證完成</string>
     <string name="install_image_saved">- 修補映像已儲存至 %1$s</string>
+    <string name="install_image_partition_unrecognized">這個映像讀不出 boot 標頭，無法判斷是 boot 還是 init_boot。請重新匯出本機韌體的 boot.img 或 init_boot.img 再修補。</string>
     <string name="install_image_writing">- 正在安裝啟動映像</string>
     <string name="install_image_installed">- 安裝完成，重新啟動後即可使用 chen</string>
     <string name="install_already_installed">- chen 已安裝，目前啟動映像與已驗證候選一致，chen Root 權限正常</string>

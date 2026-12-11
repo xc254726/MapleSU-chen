@@ -191,7 +191,18 @@ object InstallPartitionPolicy {
             availablePartitions != null && "init_boot" !in availablePartitions) InstallPartition.BOOT
         else InstallPartition.INIT_BOOT
 
-    /** Read only the AOSP header; full container validation remains with the image producer. */
+    /**
+     * Read only the AOSP header; full container validation remains with the image producer.
+     *
+     * 判定只按镜像自己的字段，不看文件名、不看用户选择：
+     * - kernel 字段非空 → `boot`（内核在这个分区里）；
+     * - kernel 为空、ramdisk 非空 → `init_boot`（Android 13+ GKI 的通用 ramdisk 分区）。
+     *
+     * 之前这里要求 `version == 4` 才认 init_boot，v3 的 init_boot（部分 OEM 的打包方式）
+     * 会返回 null，调用方再把 null 当成 Ultra 默认的 `boot`，于是把 ramdisk 补丁写成了
+     * boot 候选，刷进 init_boot 必然开不了机。这里不再按版本号收紧，只按内容判定。
+     * v0-v2 的 ramdisk 大小在偏移 16，不能沿用 v3/v4 的 12。
+     */
     fun imagePartition(header: ByteArray): InstallPartition? {
         if (header.size < 44 || !header.copyOfRange(0, 8).contentEquals("ANDROID!".toByteArray())) return null
         fun u32(at: Int): Long = (0..3).fold(0L) { value, i ->
@@ -199,8 +210,14 @@ object InstallPartitionPolicy {
         }
         val version = u32(40)
         if (version !in 0L..4L) return null
-        if (u32(8) > 0) return InstallPartition.BOOT
-        return InstallPartition.INIT_BOOT.takeIf { version == 4L && u32(12) > 0 }
+        val kernelSize = u32(8)
+        val ramdiskSize = u32(if (version < 3L) 16 else 12)
+        return when {
+            kernelSize > 0L -> InstallPartition.BOOT
+            // init_boot 从 Android 13 才有；v0-v2 的 kernel 为空属于非标准镜像，不猜。
+            ramdiskSize > 0L && version >= 3L -> InstallPartition.INIT_BOOT
+            else -> null
+        }
     }
 
     fun imagePartition(input: java.io.InputStream): InstallPartition? {
