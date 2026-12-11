@@ -91,65 +91,10 @@ fi
 healthy=$(cat "$HEALTH" 2>/dev/null | tr -d '\r\n')
 case "$healthy" in ''|*[!0-9]*) healthy=0 ;; esac
 
-# ---------- 软重启（userspace reboot / soft reboot）触发 ----------
-#
-# 判定依据，两条必须同时成立：
-#   1) 内核没重启 -> /proc/sys/kernel/random/boot_id 和上次记录的一样
-#   2) 用户空间重启了 -> system_server 是新进程，starttime（/proc/<pid>/stat 第 22 字段）变了
-# 同一次开机里 boot.sh 被重复执行（手动越狱、重开开关）时 starttime 不变，不会误判。
-#
-# 为什么单独起一个后台进程，而不是写进下面的启动流程：
-# MapleSU 的软重启是「模拟」的（stop -> start，再重跑 post-fs-data / service 阶段），
-# keeper 和看护都是普通进程、不是 init 服务，很可能活过这一轮；于是下面 same_boot
-# 分支会认为「看护还在，不用管」直接 exit，检测就永远走不到。分开才可靠。
-#
-# 标记每次都要刷新：用户可能中途才把开关打开，不能因为「没有上次记录」
-# 就把下一次真正的开机当成软重启。
-(
-    . "$BIN_DIR/common.sh"
-    # boot.sh 是被 ksud NoWait 拉起来的，脚本一返回它就可能退出；
-    # watcher 自己不能被这波 HUP/TERM 带走，否则软重启检测还没等完就没了。
-    trap '' HUP INT TERM QUIT
-
-    i=0
-    while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$i" -lt 300 ]; do
-        sleep 2
-        i=$((i + 1))
-    done
-    # 给 system_server / 系统服务几秒稳定时间，脚本里的 am / input 才不会扑空
-    sleep 3
-
-    SR_MARK="$MODDIR/run/last_boot.mark"
-    sr_prev_boot=""
-    sr_prev_start=""
-    if [ -s "$SR_MARK" ]; then
-        sr_prev_boot=$(awk '{print $1}' "$SR_MARK" 2>/dev/null)
-        sr_prev_start=$(awk '{print $2}' "$SR_MARK" 2>/dev/null)
-    fi
-
-    sr_pid=$(pidof system_server 2>/dev/null | awk '{print $1}')
-    [ -z "$sr_pid" ] && sr_pid=$(ps -A 2>/dev/null | awk '/system_server/{print $2; exit}')
-    sr_start=""
-    if [ -n "$sr_pid" ] && [ -r "/proc/$sr_pid/stat" ]; then
-        # comm 字段里可能带空格，先砍掉第一个 ")" 及之前的内容，再取 starttime
-        sr_start=$(sed 's/.*) //' "/proc/$sr_pid/stat" 2>/dev/null | awk '{print $20}')
-    fi
-
-    if [ -n "$sr_start" ]; then
-        echo "$BOOTID $sr_start $sr_pid" > "$SR_MARK" 2>/dev/null
-    fi
-
-    if [ -n "$sr_start" ] && [ -n "$sr_prev_start" ] \
-        && [ "$BOOTID" != "unknown" ] && [ "$sr_prev_boot" = "$BOOTID" ] \
-        && [ "$sr_prev_start" != "$sr_start" ]; then
-        blog "boot: 检测到软重启（boot_id 未变，system_server 已重建 pid=$sr_pid）"
-        if [ "$(get_conf script_on_softreboot 0)" = "1" ]; then
-            run_wake_script
-        else
-            blog "boot: 软重启脚本开关未打开，跳过"
-        fi
-    fi
-) </dev/null >/dev/null 2>&1 &
+# ---------- 软重启检测已移除 ----------
+# 以前这里有个后台 watcher：boot_id 未变 + system_server starttime 变化 → 判定软重启，
+# 然后执行用户配置的「软重启后脚本」。该开关已按用户要求删除，watcher 一并移除，
+# 否则它每次开机都会白等 6 秒再读一遍 /proc，纯属浪费。
 
 if [ "$same_boot" = "1" ]; then
     # 同一次开机：不判熔断，只在看护没跑时补拉一次
@@ -157,7 +102,7 @@ if [ "$same_boot" = "1" ]; then
     . "$BIN_DIR/common.sh"
     sp=$(read_pid "$MODDIR/run/supervisor.pid" 2>/dev/null)
     # 用 pid_matches 而不是 proc_alive：软重启后旧 pid 常被别的进程复用，
-    # proc_alive 会误判「看护还活着」而直接退出，软重启脚本就永远没机会跑。
+    # proc_alive 会误判「看护还活着」而直接退出，看护就再也拉不起来。
     if [ -n "$sp" ] && pid_matches "$sp" supervisor.sh; then
         blog "boot: 看护已在运行(pid=$sp)，跳过"
         # keeper 也补一次：它负责在 chen 被划掉后把看护拉回来

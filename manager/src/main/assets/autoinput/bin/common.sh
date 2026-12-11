@@ -162,7 +162,7 @@ get_script_path() {
     get_path_conf script_path.txt
 }
 
-# ---------- 独立脚本触发（打开应用 / 软重启） ----------
+# ---------- 独立脚本触发（打开应用时执行） ----------
 #
 # 与「填内容」那条链完全解耦：不读 input.txt、不喂 stdin、不做屏幕输入，
 # 只是把配置好的脚本在后台跑一遍。日志与脚本输出统一进 script.log，
@@ -215,38 +215,6 @@ run_detached_script() {
     echo "$!" > "$pidf" 2>/dev/null
     log "trigger[$tag]: 已启动 $sp（pid=$!，输出见 script.log）"
     return 0
-}
-
-# 软重启检测的基准快照：记录「这次开机 + 这个 system_server」。
-# boot.sh 每次执行都会刷新它；安装/升级脚本时也写一次 ——
-# 否则升级后的第一次软重启因为没有基准，会被当成「不知道是不是软重启」而跳过。
-write_boot_mark() {
-    local b p s
-    b=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d '\r\n')
-    [ -z "$b" ] && return 0
-    p=$(pidof system_server 2>/dev/null | awk '{print $1}')
-    [ -z "$p" ] && p=$(ps -A 2>/dev/null | awk '/system_server/{print $2; exit}')
-    [ -z "$p" ] && return 0
-    s=$(sed 's/.*) //' "/proc/$p/stat" 2>/dev/null | awk '{print $20}')
-    [ -z "$s" ] && return 0
-    mkdir -p "$CONF/run" 2>/dev/null
-    echo "$b $s $p" > "$CONF/run/last_boot.mark" 2>/dev/null
-}
-
-# 软重启后触发用：由 boot.sh 在系统起来之后调用，先给系统几秒稳定时间
-run_wake_script() {
-    local sp
-    sp=$(get_path_conf reboot_script_path.txt)
-    [ -z "$sp" ] && { log "trigger[reboot]: 未配置软重启脚本，跳过"; return 0; }
-    [ -f "$sp" ] || { log "trigger[reboot]: 脚本不存在 $sp"; return 0; }
-
-    local wait
-    wait=$(get_conf reboot_script_delay.txt 5 | tr -dc '0-9')
-    [ -z "$wait" ] && wait=5
-    [ "$wait" -gt 120 ] && wait=120
-    log "trigger[reboot]: 软重启完成，${wait}s 后执行 $sp"
-    sleep "$wait"
-    run_detached_script reboot "$sp"
 }
 
 # 执行用户指定的 sh 脚本（同步：等脚本整段跑完才返回）
