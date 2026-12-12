@@ -269,7 +269,17 @@ fun HomePagerMiuix(
                             ) }
                             HomeSdkNotice(sdkNotice, modifier = sideInset.padding(top = 12.dp))
                         }
-                        // 首页「切换工作模式」入口已按需求移除：chen 只有 Normal 一种模式。
+                        // 首页「切换工作模式」入口（Miuix）——紧贴状态卡下方，整行按钮。
+                        // 与 Material 版共用 HomeWorkModeSwitchState 判据和同一个导航落点。
+                        if (workModeSwitch.visible) {
+                            Column(modifier = sideInset) {
+                                HomeWorkModeSwitchEntryMiuix(
+                                    state = workModeSwitch,
+                                    onClick = onOpenWorkMode,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                         // ⚠️ 「安装 / 更新内核」入口（2026-09-17 加）
                         // 以前只有绿卡本身可点，卡上又没写"安装"二字 —— 用户反馈"别的管理器有的基础功能
                         // 我们却没有"，查下来功能其实都在（安装页有：选择文件并修补 / 下载并修补 /

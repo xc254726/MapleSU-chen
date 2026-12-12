@@ -309,6 +309,9 @@ class MainActivity : ComponentActivity() {
             val announcementLaunch = rememberSaveable { savedInstanceState == null }
             val disabledSeconds by t3.secondsRemaining.collectAsStateWithLifecycle()
             val remoteNotice by t3.notice.collectAsStateWithLifecycle()
+            // 本地自定义公告优先：null = 从未设置（沿用远端），空串 = 用户明确选择不弹。
+            val noticeContext = LocalContext.current
+            val customNotice = remember { com.maplesu.core.ui.util.NoticePrefs.read(noticeContext) }
             val operationErrors by com.maplesu.core.ui.component.OperationErrors.pending.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) {
                 repeat(2) { withFrameNanos { } }
@@ -431,7 +434,7 @@ class MainActivity : ComponentActivity() {
                         viewModel.refreshFullFeatured()
                     })
                     com.maplesu.core.ui.component.T3AnnouncementPopup(
-                        content = remoteNotice,
+                        content = customNotice ?: remoteNotice,
                         eligible = announcementLaunch && !skin.isRunning && !brandSession.onboardingEntered && operationErrors.isEmpty(),
                     )
                     com.maplesu.core.ui.component.OperationErrorHost(operationErrors.firstOrNull())

@@ -448,4 +448,10 @@
     <string name="su_retry_saved_authorization">Retry saved authorization</string>
     <string name="autoinput_title">Auto Input</string>
     <string name="autoinput_entry_summary">Auto-fill text when a target app is focused</string>
+    <string name="notice_editor_title">Startup notice</string>
+    <string name="notice_entry_summary">Custom notice shown on launch; leave empty to hide it (applies next launch)</string>
+    <string name="notice_editor_desc">Text shown once at startup. Saving an empty value hides it; “Restore default” goes back to the server notice.</string>
+    <string name="notice_editor_hint">Type the notice text</string>
+    <string name="notice_editor_reset">Restore default</string>
+    <string name="notice_editor_save">Save</string>
 </resources>

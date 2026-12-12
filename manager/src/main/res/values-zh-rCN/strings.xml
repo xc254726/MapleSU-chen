@@ -458,4 +458,10 @@
     <string name="su_retry_saved_authorization">重新应用已保存授权</string>
     <string name="autoinput_title">监听</string>
     <string name="autoinput_entry_summary">进入指定应用时自动填入内容</string>
+    <string name="notice_editor_title">启动公告</string>
+    <string name="notice_entry_summary">自定义启动公告，留空则不弹（下次启动生效）</string>
+    <string name="notice_editor_desc">启动时弹一次的文字。留空保存则不弹；点「恢复默认」回到服务器下发的公告。</string>
+    <string name="notice_editor_hint">输入公告内容</string>
+    <string name="notice_editor_reset">恢复默认</string>
+    <string name="notice_editor_save">保存</string>
 </resources>

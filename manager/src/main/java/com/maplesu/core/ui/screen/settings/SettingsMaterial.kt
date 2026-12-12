@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.History
@@ -55,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -62,6 +64,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maplesu.core.R
+import com.maplesu.core.ui.component.NoticeEditorDialogMaterial
+import com.maplesu.core.ui.util.NoticePrefs
 import com.maplesu.core.ui.component.material.ExpressiveScaffold
 import com.maplesu.core.ui.component.material.SegmentedColumn
 import com.maplesu.core.ui.component.material.SegmentedDropdownItem
@@ -113,6 +117,8 @@ fun SettingPagerMaterial(
     )
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
     var showUninstall by rememberSaveable { mutableStateOf(false) }
+    var showNoticeEditor by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     ExpressiveScaffold(
         topBar = {
@@ -146,18 +152,47 @@ fun SettingPagerMaterial(
                     },
                 )
 
-                // 工作模式与隐藏：同组。工作模式行已按需求移除（chen 只有 Normal）。
+                // 工作模式与隐藏：同组。入口是否可见只看 policy / WorkModeEntryPolicy。
                 val settingsNav = com.maplesu.core.ui.navigation3.LocalNavigator.current
                 val activeMode = modePolicy.mode
+                val workModeRow = dev.maplesu.manager.workmode.ui.workModeSettingsRowState(
+                    showSettingsRow = uiState.workModeEntry.showSettingsRow,
+                    showsWorkModeSection = modePolicy.shows(SettingsSection.WORK_MODE),
+                    jailbreakActive = uiState.isLateLoadMode,
+                )
                 SegmentedColumn(
                     modifier = GroupPadding,
                     content = buildList {
+                        if (workModeRow.visible) {
+                            add {
+                                ArrowRowMaterial(
+                                    title = stringResource(R.string.work_mode),
+                                    summary = if (!workModeRow.enabled) {
+                                        // 临时越狱：行保留但置灰，摘要就是真实阻断原因。
+                                        stringResource(R.string.work_mode_jailbreak_blocked)
+                                    } else activeMode?.let { mode ->
+                                        stringResource(R.string.work_mode_entry_summary, stringResource(workModeNameRes(mode)))
+                                    } ?: stringResource(R.string.work_mode_settings_row_summary),
+                                    icon = Icons.Filled.SwapHoriz,
+                                    onClick = actions.onOpenWorkMode,
+                                    enabled = workModeRow.enabled,
+                                )
+                            }
+                        }
                         add {
                             ArrowRowMaterial(
                                 title = stringResource(R.string.autoinput_title),
                                 summary = stringResource(R.string.autoinput_entry_summary),
                                 icon = Icons.Filled.Edit,
                                 onClick = { settingsNav.push(com.maplesu.core.ui.navigation3.Route.AutoInput) },
+                            )
+                        }
+                        add {
+                            ArrowRowMaterial(
+                                title = stringResource(R.string.notice_editor_title),
+                                summary = stringResource(R.string.notice_entry_summary),
+                                icon = Icons.Filled.Notifications,
+                                onClick = { showNoticeEditor = true },
                             )
                         }
                         // H3/H7：Lite 隐藏「设置项」（独立页；仅 Ultra 且未隐藏时可见）。
@@ -430,6 +465,13 @@ fun SettingPagerMaterial(
                         onDismissRequest = { showUninstall = false },
                     )
                 }
+                NoticeEditorDialogMaterial(
+                    show = showNoticeEditor,
+                    initialText = NoticePrefs.read(context).orEmpty(),
+                    onSave = { NoticePrefs.write(context, it) },
+                    onReset = { NoticePrefs.clear(context) },
+                    onDismiss = { showNoticeEditor = false },
+                )
                 if (showBottomSheet) {
                     SendLogBottomSheet(
                         onDismiss = { showBottomSheet = false },

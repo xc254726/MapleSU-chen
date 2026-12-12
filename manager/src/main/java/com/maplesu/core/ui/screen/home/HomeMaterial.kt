@@ -217,7 +217,14 @@ fun HomePagerMaterial(
                 ) }
                 HomeSdkNotice(sdkNotice, modifier = Modifier.padding(top = 13.dp))
             }
-            // 首页「切换工作模式」入口已按需求移除：chen 只有 Normal 一种模式。
+            // 首页「切换工作模式」入口（Material）——紧贴状态卡下方，整行 tonal 按钮。
+            // 可见性/可用性全部来自 workModeSwitch（ModeRuntime.active 判定 + 切换事务 + 隐身），
+            // 与 Miuix 版共用同一份判据与同一个导航落点（WorkModeNavigation）。
+            HomeWorkModeSwitchEntryMaterial(
+                state = workModeSwitch,
+                onClick = onOpenWorkMode,
+                modifier = Modifier.fillMaxWidth(),
+            )
             InfoCard(systemInfo = state.systemInfo)
         }
         }
