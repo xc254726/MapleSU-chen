@@ -17,7 +17,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_su_jni_shim as shim_gate  # noqa: E402
 
-REPOSITORY = 'xc254726/MapleSU'  # chen 二改：发布到自己的 fork，避免向上游写 release
+REPOSITORY = 'xc254726/MapleSU-chen'  # chen 二改：发布到自己的 fork，避免向上游写 release
 VERSION_CODE_BASE = 100000
 SU_SHIM_SOURCE = Path('manager/src/main/cpp/maplesu_su.c')
 PACKAGED_SU_SHIM = 'lib/arm64-v8a/libmaplesu_l3_su.so'

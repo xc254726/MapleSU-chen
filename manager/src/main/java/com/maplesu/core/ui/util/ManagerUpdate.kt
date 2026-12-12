@@ -9,9 +9,9 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 internal const val MANAGER_UPDATE_URL =
-    "https://api.github.com/repos/xc254726/MapleSU/releases/latest"
+    "https://api.github.com/repos/xc254726/MapleSU-chen/releases/latest"
 internal const val MANAGER_NIGHTLY_UPDATE_URL =
-    "https://github.com/xc254726/MapleSU/releases/download/update/update.json"
+    "https://github.com/xc254726/MapleSU-chen/releases/download/update/update.json"
 
 /** Beta follows the fixed Nightly pointer; unavailable metadata keeps the stable fallback. */
 internal fun fetchLatestManagerVersion(client: OkHttpClient): LatestVersionInfo {
@@ -53,7 +53,7 @@ internal fun parseManagerNightly(body: String): LatestVersionInfo = runCatching 
     require(apk.getString("sha256").matches(Regex("[0-9a-f]{64}")))
     val url = apk.getString("downloadUrl")
     require(isManagerApkUrl(url))
-    require(URI(url).path == "/xc254726/MapleSU/releases/download/nightly-$suffix/$name")
+    require(URI(url).path == "/xc254726/MapleSU-chen/releases/download/nightly-$suffix/$name")
     val changelog = listOf(commit.optString("subject"), commit.optString("body"))
         .filter { it.isNotBlank() }.joinToString("\n\n")
     LatestVersionInfo(code, url, changelog, versionName)
@@ -64,8 +64,8 @@ private fun isManagerApkUrl(url: String): Boolean = runCatching {
     val path = uri.path
     uri.scheme == "https" && uri.host.equals("github.com", ignoreCase = true) &&
         uri.rawUserInfo == null && uri.port == -1 && uri.rawQuery == null && uri.rawFragment == null &&
-        path.startsWith("/xc254726/MapleSU/releases/download/") && path.endsWith(".apk") &&
-        path.removePrefix("/xc254726/MapleSU/releases/download/").split('/').let {
+        path.startsWith("/xc254726/MapleSU-chen/releases/download/") && path.endsWith(".apk") &&
+        path.removePrefix("/xc254726/MapleSU-chen/releases/download/").split('/').let {
             it.size == 2 && it.none { part -> part.isBlank() || part == "." || part == ".." }
         }
 }.getOrDefault(false)
