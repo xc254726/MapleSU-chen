@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       base_tag:
-        description: "上游输入包标签（默认 r35）"
+        description: "上游输入包标签（默认 r41）"
         required: false
-        default: manager-inputs-5.2.1-r35
+        default: manager-inputs-5.2.1-r41
       out_tag:
-        description: "发布的 chen 输入包标签（默认 manager-inputs-5.2.1-chen-r35）"
+        description: "发布的 chen 输入包标签（默认 manager-inputs-5.2.1-chen-r41）"
         required: false
-        default: manager-inputs-5.2.1-chen-r35
+        default: manager-inputs-5.2.1-chen-r41
 
 permissions:
   contents: write
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           # 自动取最近一次成功的 build-normal 运行，避免每次上游更新都要改硬编码的 run id。
-          run_id=$(gh run list --repo xc254726/MapleSU --workflow build-normal.yml \
+          run_id=$(gh run list --repo ${{ github.repository }} --workflow build-normal.yml \
             --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           [ -n "$run_id" ] || { echo "no successful build-normal run"; exit 1; }
           echo "using normal run $run_id"
@@ -38,7 +38,7 @@ jobs:
           [ -n "$art" ] || { echo "no normal-production artifact in run $run_id"; exit 1; }
           echo "artifact $art"
           mkdir -p prod
-          gh run download "$run_id" --repo xc254726/MapleSU --name "$art" --dir prod
+          gh run download "$run_id" --repo ${{ github.repository }} --name "$art" --dir prod
           find prod -maxdepth 3 -type f -printf '%p %s\n'
 
       - name: Download upstream manager inputs
@@ -109,7 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           asset=$(python3 -c "import json;print(json.load(open('out/lock.json'))['asset'])")
-          gh release create "$OUT_TAG" --repo xc254726/MapleSU \
+          gh release create "$OUT_TAG" --repo ${{ github.repository }} \
             --title "chen manager inputs ( ${OUT_TAG} )" \
             --notes "chen 二改：把 normal payload 的 libksud_ksu.so 换成内核身份为 com.chen 的自建产物。基准 ${BASE_TAG}。" \
             --prerelease "out/$asset"
