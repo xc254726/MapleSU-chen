@@ -166,17 +166,25 @@ class SettingsViewModel(
      */
     private fun readJailbreakRuntime(): Boolean = com.maplesu.core.ui.JailbreakRuntimeFact.active()
 
-    private fun canOfferInstalledKernelUpdate(): Boolean = runCatching {
-        com.maplesu.core.ui.screen.settings.installedUltraUpgradeVisible(
-            mode = dev.maplesu.manager.workmode.ModeRuntime.active,
-            installed = dev.maplesu.manager.runtime.ultra.UltraEnvironmentUpgrade.installedKernelKnown(ksuApp),
-            updateRequired = dev.maplesu.manager.runtime.ultra.UltraEnvironmentUpgrade.installedKernelUpdateRequired(ksuApp),
-            hidden = com.maplesu.core.ui.security.HiddenStartupConfirm.masking(ksuApp) ||
-                com.maplesu.core.ui.security.HiddenStartupConfirm.current(ksuApp) ||
-                com.maplesu.core.ui.security.HiddenStartupConfirm.isPending(ksuApp),
-            pending = dev.maplesu.manager.workmode.ui.WorkModeSwitchSession.pending,
-        )
-    }.getOrDefault(false)
+    /**
+     * Ultra 入口停用后，设置页「内核需升级」提示一并收掉：
+     * 提示的落点就是 Ultra 环境面板，面板已不展示时再引导用户升级内核只会误导。
+     * 保留 [com.maplesu.core.ui.screen.settings.installedUltraUpgradeVisible] 的纯函数语义与用例。
+     */
+    private fun canOfferInstalledKernelUpdate(): Boolean {
+        if (!com.maplesu.core.ui.screen.settings.CHEN_ULTRA_UI_ENABLED) return false
+        return runCatching {
+            com.maplesu.core.ui.screen.settings.installedUltraUpgradeVisible(
+                mode = dev.maplesu.manager.workmode.ModeRuntime.active,
+                installed = dev.maplesu.manager.runtime.ultra.UltraEnvironmentUpgrade.installedKernelKnown(ksuApp),
+                updateRequired = dev.maplesu.manager.runtime.ultra.UltraEnvironmentUpgrade.installedKernelUpdateRequired(ksuApp),
+                hidden = com.maplesu.core.ui.security.HiddenStartupConfirm.masking(ksuApp) ||
+                    com.maplesu.core.ui.security.HiddenStartupConfirm.current(ksuApp) ||
+                    com.maplesu.core.ui.security.HiddenStartupConfirm.isPending(ksuApp),
+                pending = dev.maplesu.manager.workmode.ui.WorkModeSwitchSession.pending,
+            )
+        }.getOrDefault(false)
+    }
 
     /** Reuse confirmed startup facts before slower settings reads; no root/SDK calls here. */
     private fun publishKnownModeUi(managerValid: Boolean? = null) {
