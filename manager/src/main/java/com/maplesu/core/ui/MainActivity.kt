@@ -433,10 +433,8 @@ class MainActivity : ComponentActivity() {
                         homeViewModel.refreshAfterManagerRestore()
                         viewModel.refreshFullFeatured()
                     })
-                    com.maplesu.core.ui.component.T3AnnouncementPopup(
-                        content = customNotice ?: remoteNotice,
-                        eligible = announcementLaunch && !skin.isRunning && !brandSession.onboardingEntered && operationErrors.isEmpty(),
-                    )
+                    // chen 二改：启动公告弹窗已移除（原本 T3AnnouncementPopup(customNotice ?: remoteNotice, ...)）。
+                    // 需要恢复时还原这一处调用即可，组件本体与 ANNOUNCEMENT_* 常量均未改动。
                     com.maplesu.core.ui.component.OperationErrorHost(operationErrors.firstOrNull())
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {

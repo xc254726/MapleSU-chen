@@ -35,8 +35,8 @@ enum class InstallTargetMode(
     NORMAL("normal", WorkMode.KSU, "chen Normal");
 
     companion object {
-        /** 默认目标 = Ultra（全新安装 / 升级后无持久化值 / 坏值都落在这里）。 */
-        val DEFAULT: InstallTargetMode = ULTRA
+        /** 默认目标 = Normal（chen 二改：Ultra 已停用；全新安装 / 无持久化值 / 坏值都落在这里）。 */
+        val DEFAULT: InstallTargetMode = NORMAL
 
         /** 持久化键（中性 prefs：选择与激活模式无关，不能落 `settings`/`settings_B`）。 */
         const val PREFS_KEY: String = "install_target_mode"
@@ -57,14 +57,14 @@ enum class InstallTargetMode(
         /**
          * 已激活模式 → 目标模式（兼容旧调用点：下拉传 null = 沿用原语义）。
          *
-         * - `LITE` → Ultra（原实现逐字保留）；
          * - `KSU` → Normal；
-         * - 未判定（`null`）→ Ultra：这是用户**显式**点安装的动作，D15 只禁止"默认执行 Lite"，
-         *   不禁止用户自装，故保留原显式放行语义。
+         * - `LITE` → Ultra（显式 LITE 内部路径：迁移 / 切换；UI 已隐藏 Ultra 入口，正常操作不会到这里）；
+         * - 未判定（`null`）→ **Normal**：chen 二改，不再默认落 Ultra，避免未判定时误刷 init_boot。
          */
         fun fromWorkMode(mode: WorkMode?): InstallTargetMode = when (mode) {
             WorkMode.KSU -> NORMAL
-            WorkMode.LITE, null -> ULTRA
+            WorkMode.LITE -> ULTRA
+            null -> NORMAL
         }
     }
 }

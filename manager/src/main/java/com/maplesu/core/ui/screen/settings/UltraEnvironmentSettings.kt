@@ -671,6 +671,15 @@ class UltraEnvironmentPanel internal constructor(
 }
 
 /**
+ * chen 二改总闸：Ultra 模式 UI 是否启用。
+ *
+ * 本机内核为 `6.6.118-android15-8-gb1422e39c313-abogki552867473-4k`，而上游 Ultra 补丁基线是
+ * `6.6.89-…-abogki467167594`（PLQ110），字节偏移不匹配，误刷 init_boot 会无限重启。
+ * 因此默认停用 Ultra 全部 UI 入口；改回 `true` 即恢复上游原行为（代码本身不做删改）。
+ */
+internal const val CHEN_ULTRA_UI_ENABLED: Boolean = false
+
+/**
  * 工作环境面板（**仅 Ultra**）。
  *
  * [enabled] 只按页面、KSU 路由与隐藏展示决定；组件状态未确认也保留 SDK 入口。
@@ -680,6 +689,8 @@ class UltraEnvironmentPanel internal constructor(
 @Composable
 fun rememberUltraEnvironmentPanel(enabled: Boolean, foreground: Boolean = true): UltraEnvironmentPanel? {
     if (!enabled) return null
+    // chen 二改：Ultra 模式整体停用（保留上一行原文语义，仅追加总闸）。
+    if (!CHEN_ULTRA_UI_ENABLED) return null
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val observation by UltraEnvironmentProbe.observations.collectAsStateWithLifecycle(

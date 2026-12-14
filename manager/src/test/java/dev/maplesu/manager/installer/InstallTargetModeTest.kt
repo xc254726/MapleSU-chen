@@ -19,9 +19,9 @@ class InstallTargetModeTest {
     // ------------------------------------------------------------------ 默认值 / 枚举
 
     @Test
-    fun defaultTargetIsUltra() {
-        assertEquals(InstallTargetMode.ULTRA, InstallTargetMode.DEFAULT)
-        assertEquals("默认必须是 Ultra（首次安装 / 升级后无持久化值）", InstallTargetMode.ULTRA, InstallTargetMode.DEFAULT)
+    fun defaultTargetIsNormal() {
+        assertEquals(InstallTargetMode.NORMAL, InstallTargetMode.DEFAULT)
+        assertEquals("chen 二改：默认必须是 Normal（首次安装 / 升级后无持久化值）", InstallTargetMode.NORMAL, InstallTargetMode.DEFAULT)
     }
 
     @Test
@@ -44,8 +44,8 @@ class InstallTargetModeTest {
         assertEquals(WorkMode.KSU, InstallTargetMode.NORMAL.workMode)
         assertEquals(InstallTargetMode.ULTRA, InstallTargetMode.fromWorkMode(WorkMode.LITE))
         assertEquals(InstallTargetMode.NORMAL, InstallTargetMode.fromWorkMode(WorkMode.KSU))
-        // 未判定 = 用户显式自装：沿用原 Lite/Ultra 语义（D15 只禁止"默认"执行 Lite）。
-        assertEquals(InstallTargetMode.ULTRA, InstallTargetMode.fromWorkMode(null))
+        // chen 二改：未判定不再默认 Ultra，避免误刷 init_boot。
+        assertEquals(InstallTargetMode.NORMAL, InstallTargetMode.fromWorkMode(null))
     }
 
     @Test
@@ -64,18 +64,18 @@ class InstallTargetModeTest {
     // ------------------------------------------------------------------ 持久化
 
     @Test
-    fun missingPersistedValueLoadsAsUltra() {
+    fun missingPersistedValueLoadsAsNormal() {
         val store = InstallTargetModeStore(FakePrefs())
-        assertEquals(InstallTargetMode.ULTRA, store.load())
+        assertEquals(InstallTargetMode.NORMAL, store.load())
     }
 
     @Test
-    fun unreadablePersistedValueLoadsAsUltra() {
-        // 升级后残留的坏值 / 未来版本写的未知值：一律 Ultra，不猜。
+    fun unreadablePersistedValueLoadsAsNormal() {
+        // 升级后残留的坏值 / 未来版本写的未知值：chen 二改后一律 Normal，不猜。
         val prefs = FakePrefs().apply {
             putString(InstallTargetMode.PREFS_KEY, "some-future-mode")
         }
-        assertEquals(InstallTargetMode.ULTRA, InstallTargetModeStore(prefs).load())
+        assertEquals(InstallTargetMode.NORMAL, InstallTargetModeStore(prefs).load())
     }
 
     @Test
@@ -96,7 +96,7 @@ class InstallTargetModeTest {
             override fun putString(key: String, value: String) = throw IllegalStateException("PREFS_BROKEN")
         }
         val store = InstallTargetModeStore(broken)
-        assertEquals(InstallTargetMode.ULTRA, store.load())
+        assertEquals(InstallTargetMode.NORMAL, store.load())
         assertFalse("写失败要返回 false 而不是抛异常", store.save(InstallTargetMode.NORMAL))
     }
 
@@ -110,7 +110,7 @@ class InstallTargetModeTest {
     @Test
     fun selectionStartsAtTheGivenValueAndCanChange() {
         val selection = InstallTargetSelection()
-        assertEquals(InstallTargetMode.ULTRA, selection.selected)
+        assertEquals(InstallTargetMode.NORMAL, selection.selected)
         assertFalse(selection.locked)
         assertEquals(InstallTargetMode.NORMAL, selection.select(InstallTargetMode.NORMAL))
         assertEquals(InstallTargetMode.NORMAL, selection.selected)
@@ -123,10 +123,10 @@ class InstallTargetModeTest {
         assertTrue(selection.locked)
         assertEquals(
             "事务进行中改选择必须不生效",
-            InstallTargetMode.ULTRA,
-            selection.select(InstallTargetMode.NORMAL),
+            InstallTargetMode.NORMAL,
+            selection.select(InstallTargetMode.ULTRA),
         )
-        assertEquals(InstallTargetMode.ULTRA, selection.selected)
+        assertEquals(InstallTargetMode.NORMAL, selection.selected)
         selection.unlock()
         assertEquals(InstallTargetMode.NORMAL, selection.select(InstallTargetMode.NORMAL))
     }
@@ -135,11 +135,11 @@ class InstallTargetModeTest {
     fun snapshotCapturedAtTransactionStartIsImmutable() {
         val selection = InstallTargetSelection()
         val transaction = selection.snapshot()
-        assertEquals(InstallTargetMode.ULTRA, transaction.mode)
-        // 事务开始后用户改选择：已开始的事务仍然是 Ultra。
-        selection.select(InstallTargetMode.NORMAL)
-        assertEquals(InstallTargetMode.ULTRA, transaction.mode)
-        assertEquals(InstallTargetMode.NORMAL, selection.selected)
+        assertEquals(InstallTargetMode.NORMAL, transaction.mode)
+        // 事务开始后用户改选择：已开始的事务仍然是 Normal。
+        selection.select(InstallTargetMode.ULTRA)
+        assertEquals(InstallTargetMode.NORMAL, transaction.mode)
+        assertEquals(InstallTargetMode.ULTRA, selection.selected)
     }
 
     @Test
