@@ -365,7 +365,7 @@ data class JailbreakStatus(
         /** A process of this package is still there; a reused pid of another app is not. */
         private fun ownerAliveByProc(pid: Int): Boolean = runCatching {
             val command = File("/proc/$pid/cmdline").readBytes().toString(Charsets.UTF_8)
-            command.contains(ManagerPackage.CURRENT) || command.contains(ManagerPackage.LEGACY)
+            ManagerPackage.SELF.any { command.contains(it) }
         }.getOrDefault(false)
 
         fun clear(context: Context) {
