@@ -401,7 +401,7 @@ fun SettingPagerMiuix(
                 // 模式由 SettingsModePolicy 裁决；Ultra 下 bFeatures 恒 NONE，且 VM 不读 KSU 状态。
                 val showStealth = modePolicy.shows(SettingsSection.KSU_STEALTH) && bf.stealth.show
                 val showAppLock = modePolicy.shows(SettingsSection.KSU_APP_LOCK) && bf.appLock.show
-                val showWebAdmin = modePolicy.shows(SettingsSection.KSU_WEB_ADMIN) && bf.webAdmin.show
+                val showWebAdmin = CHEN_SETTINGS_WEB_ADMIN_ENABLED && modePolicy.shows(SettingsSection.KSU_WEB_ADMIN) && bf.webAdmin.show
                 if (showStealth || showAppLock || showWebAdmin) {
                     item(key = "ksu-b-features") {
                         SettingsCardMiuix(Modifier.animateItem(fadeInSpec = tween(120), placementSpec = tween(160), fadeOutSpec = null)) {
@@ -614,31 +614,17 @@ private fun KsuSwitchRowMiuix(row: KsuRowId, uiState: SettingsUiState, actions: 
 @Composable
 private fun StealthRowMiuix(uiState: SettingsUiState, actions: SettingsScreenActions) {
     val card = uiState.bFeatures.stealth
+    val nav = com.maplesu.core.ui.navigation3.LocalNavigator.current
     // 状态行只陈述事实：只有明确 ON 才说「已开启」；UNKNOWN 必须说「状态未知（读取失败）」。
     val status = stringResource(SettingsStatusCopy.statusRes(settingsStatusOf(card)))
     val title = stringResource(R.string.work_mode_stealth_title)
-    if (card.operable && !card.enabled) {
-        ArrowRowMiuix(
-            title = title,
-            summary = stringResource(R.string.normal_hidden_entry_summary),
-            icon = Icons.Rounded.VisibilityOff,
-            onClick = actions.onOpenNormalHidden,
-        )
-    } else if (card.operable) {
-        SwitchRowMiuix(
-            title = title,
-            summary = status + " · " + stringResource(R.string.work_mode_stealth_summary),
-            icon = Icons.Rounded.VisibilityOff,
-            checked = card.enabled,
-            onCheckedChange = actions.onSetStealthEnabled,
-        )
-    } else {
-        BasicComponent(
-            title = title,
-            summary = status + " · " + stringResource(R.string.work_mode_stealth_unavailable),
-            startAction = { RowIconMiuix(Icons.Rounded.VisibilityOff, title) },
-        )
-    }
+    // chen 二改：三种状态统一跳转到独立「隐身」页面（含密令自定义 + 隐身开关）。
+    ArrowRowMiuix(
+        title = title,
+        summary = status,
+        icon = Icons.Rounded.VisibilityOff,
+        onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
+    )
 }
 
 @Composable

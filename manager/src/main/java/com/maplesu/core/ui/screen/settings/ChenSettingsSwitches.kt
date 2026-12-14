@@ -16,3 +16,10 @@ internal const val CHEN_SETTINGS_NOTICE_ROW_ENABLED: Boolean = false
  * 只把渲染这一行关掉；改回 `true` 即恢复。
  */
 internal const val CHEN_SETTINGS_WORK_MODE_ROW_ENABLED: Boolean = false
+
+/**
+ * chen 二改开关：设置页「网页管理器」入口（三卡之一）。
+ *
+ * 用户要求（2026-12-14）：网页管理器不要了。改回 `true` 即恢复。
+ */
+internal const val CHEN_SETTINGS_WEB_ADMIN_ENABLED: Boolean = false

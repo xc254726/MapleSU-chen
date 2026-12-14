@@ -377,7 +377,7 @@ fun SettingPagerMaterial(
                                 )
                             }
                         }
-                        if (modePolicy.shows(SettingsSection.KSU_WEB_ADMIN) && bf.webAdmin.show) {
+                        if (CHEN_SETTINGS_WEB_ADMIN_ENABLED && modePolicy.shows(SettingsSection.KSU_WEB_ADMIN) && bf.webAdmin.show) {
                             add {
                                 if (bf.webAdmin.operable) {
                                     SegmentedSwitchItem(
@@ -587,6 +587,7 @@ private fun KsuSwitchRowMaterial(row: KsuRowId, uiState: SettingsUiState, action
 @Composable
 private fun StealthRowMaterial(uiState: SettingsUiState, actions: SettingsScreenActions) {
     val card = uiState.bFeatures.stealth
+    val nav = com.maplesu.core.ui.navigation3.LocalNavigator.current
     // 状态行只陈述事实：只有明确 ON 才说「已开启」；UNKNOWN 必须说「状态未知（读取失败）」。
     val status = stringResource(SettingsStatusCopy.statusRes(settingsStatusOf(card)))
     if (card.operable && !card.enabled) {
@@ -594,23 +595,21 @@ private fun StealthRowMaterial(uiState: SettingsUiState, actions: SettingsScreen
             title = stringResource(R.string.work_mode_stealth_title),
             summary = stringResource(R.string.normal_hidden_entry_summary),
             icon = Icons.Filled.VisibilityOff,
-            onClick = actions.onOpenNormalHidden,
+            onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
         )
     } else if (card.operable) {
-        SegmentedSwitchItem(
-            icon = Icons.Filled.VisibilityOff,
+        ArrowRowMaterial(
             title = stringResource(R.string.work_mode_stealth_title),
-            summary = status + " · " + stringResource(R.string.work_mode_stealth_summary),
-            checked = card.enabled,
-            onCheckedChange = actions.onSetStealthEnabled,
+            summary = status,
+            icon = Icons.Filled.VisibilityOff,
+            onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
         )
     } else {
-        SegmentedListItem(
-            headlineContent = { Text(stringResource(R.string.work_mode_stealth_title)) },
-            supportingContent = {
-                Text(status + " · " + stringResource(R.string.work_mode_stealth_unavailable))
-            },
-            leadingContent = { Icon(Icons.Filled.VisibilityOff, null) },
+        ArrowRowMaterial(
+            title = stringResource(R.string.work_mode_stealth_title),
+            summary = status + " · " + stringResource(R.string.work_mode_stealth_unavailable),
+            icon = Icons.Filled.VisibilityOff,
+            onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
         )
     }
 }

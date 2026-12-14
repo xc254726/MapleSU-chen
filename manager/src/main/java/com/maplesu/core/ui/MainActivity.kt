@@ -493,6 +493,7 @@ class MainActivity : ComponentActivity() {
                             entry<Route.ThemeMedia>(swipeDismiss = swipeDismiss) { com.maplesu.core.ui.screen.settings.ThemeMediaScreen() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
                             entry<Route.AutoInput>(swipeDismiss = swipeDismiss) { com.maplesu.core.ui.screen.autoinput.AutoInputScreen() }
+                            entry<Route.Stealth>(swipeDismiss = swipeDismiss) { com.maplesu.core.ui.screen.stealth.StealthScreen() }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { SulogScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
                             entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { AppProfileTemplateScreen() }
