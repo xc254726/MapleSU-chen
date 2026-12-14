@@ -4,9 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.util.Base64
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -563,9 +565,9 @@ fun AutoInputScreen() {
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp,
+                start = 16.dp, end = 16.dp, top = 2.dp, bottom = 28.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             item {
                 HeroCard(
@@ -648,27 +650,30 @@ fun AutoInputScreen() {
 
             item {
                 Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
                         .clickable { showAppPicker = true },
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             Icons.Filled.Add,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(17.dp),
                             tint = MaterialTheme.colorScheme.primary,
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(7.dp))
                         Text(
                             "添加应用",
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium,
                         )
@@ -741,16 +746,6 @@ fun AutoInputScreen() {
                         }
                     },
                     onClick = { showAppScriptEditor = true },
-                )
-            }
-
-            item {
-                EmptyCard(
-                    "脚本怎么跑",
-                    "开关打开后，进上面监听的应用就用 root 直接跑你指定的脚本，不喂内容、不做屏幕输入。" +
-                        "路径要写绝对路径（例：/data/adb/auto_input/myscript.sh），" +
-                        "先把文件放进去、chmod 755 再填。输出记在 /data/adb/auto_input/script.log。" +
-                        "需要上面的总开关是开着的。",
                 )
             }
 
@@ -967,28 +962,43 @@ private fun HeroCard(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = CatInk),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    // 用桌面图标那张照片（本源图满幅，无透明边），方形圆角与图标本身一致；
+                    // 照片本身偏黑，加一圈极淡白描边把边和墨色卡片分开。
+                    painter = painterResource(R.drawable.ic_launcher_photo),
                     contentDescription = null,
-                    modifier = Modifier.size(58.dp).clip(CircleShape),
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(15.dp)),
                     contentScale = ContentScale.Crop,
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 运行态套一圈同色淡光，静态时只留小点
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
+                                .size(15.dp)
                                 .clip(CircleShape)
-                                .background(if (running) CatLive else CatIdle),
-                        )
-                        Spacer(Modifier.width(7.dp))
+                                .background(if (running) CatLive.copy(alpha = 0.18f) else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(if (running) CatLive else CatIdle),
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             statusText,
                             fontSize = 19.sp,
@@ -1054,7 +1064,7 @@ private fun AccentBars() {
 @Composable
 private fun SectionTitle(text: String) {
     Row(
-        modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 2.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 16.dp, bottom = 1.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -1068,7 +1078,22 @@ private fun SectionTitle(text: String) {
             text,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.6.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0f),
+                        ),
+                    ),
+                ),
         )
     }
 }
@@ -1079,14 +1104,15 @@ private fun RowCard(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
@@ -1133,7 +1159,7 @@ private fun IconBadge(
         modifier = Modifier
             .size(34.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .background(tint.copy(alpha = 0.13f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = tint)
@@ -1173,13 +1199,14 @@ private fun ChevronRight() {
 @Composable
 private fun EmptyCard(title: String, body: String) {
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(4.dp))
-            Text(body, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 16.sp)
+            Text(body, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = 17.sp)
         }
     }
 }
@@ -1191,11 +1218,18 @@ private fun ParamRow(title: String, value: String, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(9.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
-            Text(value, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                value,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
+        Spacer(Modifier.width(2.dp))
+        ChevronRight()
     }
 }
 
