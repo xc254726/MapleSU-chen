@@ -27,6 +27,8 @@ fun HomeWorkModeSwitchEntryMaterial(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // chen 二改：首页「切换工作模式」入口停用（Ultra 一并不要）。
+    if (!CHEN_HOME_WORK_MODE_ENTRY_ENABLED) return
     val current = state.current
     if (!state.visible || current == null) return
     val value = if (state.showsJailbreakLabel) {
