@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.maplesu.core.ui.navigation3.LocalNavigator
 import com.maplesu.core.ui.security.Stealth
 import com.maplesu.core.ui.security.StealthCodeStore
 import dev.maplesu.manager.litehidden.NormalHiddenEnv
@@ -80,6 +81,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun StealthScreen() {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
@@ -103,7 +105,7 @@ fun StealthScreen() {
             TopAppBar(
                 title = { Text("隐身", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
-                    IconButton(onClick = { (context as? android.app.Activity)?.onBackPressedDispatcher?.onBackPressed() }) {
+                    IconButton(onClick = { navigator.pop() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
                 },
@@ -268,7 +270,7 @@ fun StealthScreen() {
                             "SUCCESS" -> {
                                 snackbar.showSnackbar("已隐藏：管理器已卸载，拨号可恢复")
                                 delay(800)
-                                (context as? android.app.Activity)?.finish()
+                                navigator.pop()
                             }
                             "NORMAL_NOT_SUPPORTED" -> snackbar.showSnackbar("当前模式不支持（需 Normal）")
                             else -> snackbar.showSnackbar("隐藏失败：$result")
