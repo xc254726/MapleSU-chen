@@ -46,8 +46,11 @@ class StealthReceiver : BroadcastReceiver() {
         // 因为清单里只声明了 scheme,所以会收到"所有"密令。
         val dialed = intent.data?.host ?: return
 
-        // 定稿（H3/H7）：Lite 隐藏功能**不提供拨号密令**（真卸载后 App 接收器不存在，
-        // 恢复唯一入口是 WebUI）。KSU 的内核 stealth 拨号密令路径完全保持不变。
+        // 定稿（H3/H7）→ 2026-12-14 起改为**开关**：
+        //   · 管理器还在、隐身**开着**   → 关掉隐身（原有路径）；
+        //   · 管理器还在、隐身**没开着**（含内核读不到状态）→ 隐藏并卸载管理器（真卸载），
+        //     卸载后由 daemon 侧 DaemonSecretCodeMonitor 接听同一个密令做恢复；
+        // Lite（Ultra）仍不提供这套（真卸载后 App 接收器不存在，恢复入口是 WebUI）。
 
         // 防暴力猜：默认密令是公开的 70707，任何人都能在拨号盘上乱试。
         // 连错到上限就临时挡下（纯内存计数，重启/进程被杀即清 —— 限流窗口只活在本进程内存里，
@@ -186,6 +189,11 @@ class StealthReceiver : BroadcastReceiver() {
         // 匹配成功：清空失败计数，别让以前手滑几次留下的计数影响后面
         fails = 0
 
+        // 开关的另一半（2026-12-14）：隐身**没开着** → 隐藏并卸载管理器。
+        // 含 kernelState==-1（内核根本没 stealth 功能，例如官方 KernelSU）：
+        // 这时隐藏的实质是"真卸载 + 可恢复"，不需要内核隐身位；root 拿不到会失败并说原因。
+        if (kernelState != 1) return hideNow(context)
+
         // ⚠️ v2.1(审计 P0-2):三态。以前 `wasEnabled = Stealth.isEnabled()` 会把
         //    "读失败(-1)"和"明确关着(0)"压成同一个 false,于是文案胡说八道。
         val wasEnabled = kernelState == 1
@@ -225,6 +233,8 @@ class StealthReceiver : BroadcastReceiver() {
     private fun finishRestore(context: Context, plan: RestorePlan) {
         if (!plan.showRestore) return
         Toast.makeText(context, plan.message, Toast.LENGTH_LONG).show()
+        // 隐藏成功的分支不再拉起界面（管理器正在被卸载，拉起来也是空白）
+        if (!plan.launchApp) return
 
         val launch = Intent(context, MainActivity::class.java).apply {
             // 用 CLEAR_TASK 而不是 CLEAR_TOP:后者若已有实例会复用(NEW_INTENT),
@@ -239,8 +249,47 @@ class StealthReceiver : BroadcastReceiver() {
         }
     }
 
+    /**
+     * 拨号隐藏（2026-12-14）：管理器还在、隐身没开着时，走和设置页**同一个事务**
+     * （准备恢复通道 → 激活 → daemon 执行 `pm uninstall -k` 真卸载管理器）。
+     *
+     * 卸载后这个接收器也随之消失，恢复由 root 守护进程侧的
+     * `DaemonSecretCodeMonitor` 接听同一个密令完成（再拨一次即恢复）。
+     *
+     * 失败保护：准备阶段（起 daemon、验 ping、备份 APK）任何一步不满足就**取消隐藏**，
+     * 保证"能隐就一定能回"；激活后若回执丢失但包确实没了，按成功算（不回滚）。
+     */
+    private fun hideNow(context: Context): RestorePlan {
+        val controller = runCatching {
+            dev.maplesu.manager.litehidden.NormalHiddenEnv.create(context)
+        }.getOrNull()
+            ?: return RestorePlan(true, "隐藏未开始：当前模式不支持（需 Normal 且内核认主）", launchApp = true)
+        // 先给一句即时反馈：接下来几秒在起 daemon / 备份 APK / 卸载自己。
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            Toast.makeText(context, "收到密令，正在隐藏管理器…", Toast.LENGTH_SHORT).show()
+        }
+        val prepared = kotlinx.coroutines.runBlocking { controller.prepare() }
+        if (!prepared.ok) {
+            return RestorePlan(true, "隐藏未开始：恢复通道未就绪（${prepared.code}），管理器仍在", launchApp = true)
+        }
+        val activated = kotlinx.coroutines.runBlocking { controller.activate() }
+        if (activated.ok) {
+            return RestorePlan(true, "已隐藏：管理器已卸载，再拨一次密令即可恢复", launchApp = false)
+        }
+        // 激活的 HTTP 回执可能随卸载一起丢：包真没了就算成功，别报假失败。
+        val stillInstalled = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+            true
+        }.getOrDefault(false)
+        return if (stillInstalled) {
+            RestorePlan(true, "隐藏未完成（${activated.code}），管理器仍在，请重试", launchApp = true)
+        } else {
+            RestorePlan(true, "已隐藏：管理器已卸载，再拨一次密令即可恢复", launchApp = false)
+        }
+    }
+
     /** 供主线程收尾用的结果 */
-    private data class RestorePlan(val showRestore: Boolean, val message: String)
+    private data class RestorePlan(val showRestore: Boolean, val message: String, val launchApp: Boolean = true)
 
     /**
      * 关隐身成功后发一条**可点**的通知。
