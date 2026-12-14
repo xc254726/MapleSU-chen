@@ -41,10 +41,12 @@ internal object SecretCodePolicy {
  * 真卸载后的拨号密令监听：root 进程（app_process）用系统 Context 动态注册
  * `SECRET_CODE` 接收器，管理器已卸载时由它接手「拨号 → 恢复」。
  *
- * 与 App 侧 `StealthReceiver` 的分工（**同一个密令、同一个开关**）：
- * - 管理器还在 → App 的接收器负责「隐藏 + 卸载」（同一个 toggle 的另一半）；
- * - 管理器已卸载 → 本监听负责「恢复」。且只有 `hidden=1` 时才动手，
- *   避免把用户自己手动卸载的管理器又装回去。
+ * 与 App 侧 `StealthReceiver` 的分工（**拨号只做恢复，隐藏走设置页**）：
+ * - 隐藏：设置页「隐身」行触发（NormalHiddenEnv → activate → daemon 执行 `pm uninstall -k`）；
+ * - 恢复：拨号密令。
+ *   · 管理器还在（隐身开着）→ App 的接收器关掉隐身（原有路径）；
+ *   · 管理器已卸载 → 本监听负责恢复。且只有 `hidden=1` 时才动手，
+ *     避免把用户自己手动卸载的管理器又装回去。
  *
  * 为什么不做成第二个 APK：拨号码广播只能被"已安装的组件"收到，
  * 所以真卸载后必须有人替它接着听；root 守护进程本来就要常驻
@@ -121,7 +123,7 @@ class DaemonSecretCodeMonitor(
             return
         }
         synchronized(lock) { fails = 0 }
-        // 分工：管理器还在时交给 App 侧接收器做「隐藏」，这里只做恢复。
+        // 分工：管理器还在时由 App 侧接收器处理（关隐身/拉起界面），这里只管恢复。
         if (managerInstalled()) {
             logger("MAPLESU_SECRET_CODE_SKIPPED manager_present")
             return
