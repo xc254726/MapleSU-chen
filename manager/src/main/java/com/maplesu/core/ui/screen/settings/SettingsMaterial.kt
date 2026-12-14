@@ -163,7 +163,9 @@ fun SettingPagerMaterial(
                 SegmentedColumn(
                     modifier = GroupPadding,
                     content = buildList {
-                        if (workModeRow.visible) {
+                        // chen 二改：设置页「工作模式」行整体停用（Ultra 入口一并不要）。
+                        // workModeRow 计算保留，模式策略与 UI 契约断言不受影响。
+                        if (CHEN_SETTINGS_WORK_MODE_ROW_ENABLED && workModeRow.visible) {
                             add {
                                 ArrowRowMaterial(
                                     title = stringResource(R.string.work_mode),
@@ -187,7 +189,8 @@ fun SettingPagerMaterial(
                                 onClick = { settingsNav.push(com.maplesu.core.ui.navigation3.Route.AutoInput) },
                             )
                         }
-                        add {
+                        // chen 二改：设置页「启动公告」行停用（弹窗与偏好代码保留）。
+                        if (CHEN_SETTINGS_NOTICE_ROW_ENABLED) add {
                             ArrowRowMaterial(
                                 title = stringResource(R.string.notice_editor_title),
                                 summary = stringResource(R.string.notice_entry_summary),

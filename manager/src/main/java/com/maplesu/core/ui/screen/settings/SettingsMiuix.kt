@@ -203,12 +203,15 @@ fun SettingPagerMiuix(
                             icon = Icons.Filled.Edit,
                             onClick = { settingsNav.push(com.maplesu.core.ui.navigation3.Route.AutoInput) },
                         )
-                        ArrowRowMiuix(
-                            title = stringResource(R.string.notice_editor_title),
-                            summary = stringResource(R.string.notice_entry_summary),
-                            icon = Icons.Rounded.Notifications,
-                            onClick = { showNoticeEditor = true },
-                        )
+                        // chen 二改：设置页「启动公告」行停用（弹窗与偏好代码保留）。
+                        if (CHEN_SETTINGS_NOTICE_ROW_ENABLED) {
+                            ArrowRowMiuix(
+                                title = stringResource(R.string.notice_editor_title),
+                                summary = stringResource(R.string.notice_entry_summary),
+                                icon = Icons.Rounded.Notifications,
+                                onClick = { showNoticeEditor = true },
+                            )
+                        }
                         NoticeEditorDialogMiuix(
                             show = showNoticeEditor,
                             initialText = NoticePrefs.read(context).orEmpty(),
@@ -226,10 +229,13 @@ fun SettingPagerMiuix(
                 )
                 val showWorkMode = workModeRow.visible
                 val showHidden = modePolicy.shows(SettingsSection.ULTRA_HIDDEN) && uiState.liteHiddenCard.showsRow
-                if (showWorkMode || showHidden) {
+                // chen 二改：「工作模式」行停用后，若 Ultra 隐藏行也不显示，整张卡片都不渲染，避免留下空白卡。
+                if ((CHEN_SETTINGS_WORK_MODE_ROW_ENABLED && showWorkMode) || showHidden) {
                     item(key = "work-mode") {
                         SettingsCardMiuix(Modifier.animateItem(fadeInSpec = tween(120), placementSpec = tween(160), fadeOutSpec = null)) {
-                            if (showWorkMode) {
+                            // chen 二改：设置页「工作模式」行停用（Ultra 入口一并不要）。
+                            // workModeRow 计算保留，模式策略与 UI 契约断言不受影响。
+                            if (CHEN_SETTINGS_WORK_MODE_ROW_ENABLED && showWorkMode) {
                                 ArrowRowMiuix(
                                     title = stringResource(R.string.work_mode),
                                     summary = if (!workModeRow.enabled) {
