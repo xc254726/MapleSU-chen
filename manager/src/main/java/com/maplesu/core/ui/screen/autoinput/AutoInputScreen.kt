@@ -730,25 +730,6 @@ fun AutoInputScreen() {
                 }
             }
 
-            item { SectionTitle("脚本触发") }
-
-            item {
-                TriggerRow(
-                    icon = Icons.Outlined.Apps,
-                    title = "打开应用时执行脚本",
-                    subtitle = config.appScriptPath.ifBlank { "还没选脚本，点这里设置" },
-                    checked = config.appScriptOn,
-                    onCheckedChange = { on ->
-                        if (on && config.appScriptPath.isBlank()) {
-                            showAppScriptEditor = true
-                        } else {
-                            toggleAppScript(on)
-                        }
-                    },
-                    onClick = { showAppScriptEditor = true },
-                )
-            }
-
             item { SectionTitle("节奏") }
 
             item {
