@@ -118,8 +118,7 @@ android {
     // AGP dependency metadata adds block 0x504b4453 and prevents manager recognition.
     dependenciesInfo { includeInApk = false }
     defaultConfig {
-        // 方案 C：改回官方 KernelSU 管理器包名，让设备上已能工作的官方 ko 认主。
-        applicationId = "me.weishu.kernelsu"
+        applicationId = "com.chen"
         minSdk = 31
         targetSdk = 37
         versionCode = selectedManagerVersionCode ?: ultraComponentVersionCode

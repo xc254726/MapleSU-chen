@@ -8,13 +8,13 @@ import org.junit.Test
 /** 05 §5.6 / 红线 12：外部 APK 卸载只在 M9 后、且绝不碰自身包名。 */
 class ExternalApkPolicyTest {
 
-    private val detected = setOf("com.rifsxd.ksunext")
-    private val onDevice = setOf("com.rifsxd.ksunext", "com.example.app")
+    private val detected = setOf("me.weishu.kernelsu")
+    private val onDevice = setOf("me.weishu.kernelsu", "com.example.app")
 
     @Test
     fun uninstallBeforeVerifiedIsRejected() {
         val plan = ExternalApkPolicy.plan(
-            requested = listOf("com.rifsxd.ksunext"),
+            requested = listOf("me.weishu.kernelsu"),
             detected = detected,
             selfPackages = setOf(MigrationPaths.SELF_PACKAGE),
             onDevice = onDevice,
@@ -27,7 +27,7 @@ class ExternalApkPolicyTest {
     @Test
     fun selfPackageAlwaysRefusesWholeRequest() {
         val plan = ExternalApkPolicy.plan(
-            requested = listOf("com.rifsxd.ksunext", MigrationPaths.SELF_PACKAGE),
+            requested = listOf("me.weishu.kernelsu", MigrationPaths.SELF_PACKAGE),
             detected = detected,
             selfPackages = setOf(MigrationPaths.SELF_PACKAGE),
             onDevice = onDevice,
@@ -40,13 +40,13 @@ class ExternalApkPolicyTest {
     @Test
     fun onlyDetectedAndInstalledPackagesAreSelected() {
         val plan = ExternalApkPolicy.plan(
-            requested = listOf("com.rifsxd.ksunext", "com.not.detected", "com.example.app", "com.rifsxd.ksunext"),
+            requested = listOf("me.weishu.kernelsu", "com.not.detected", "com.example.app", "me.weishu.kernelsu"),
             detected = detected,
             selfPackages = setOf(MigrationPaths.SELF_PACKAGE),
             onDevice = onDevice,
             verifiedState = true,
         )
-        assertEquals(listOf("com.rifsxd.ksunext"), plan.selected)
+        assertEquals(listOf("me.weishu.kernelsu"), plan.selected)
         assertTrue(plan.skipped.contains("com.not.detected"))
         assertTrue(plan.skipped.contains("com.example.app"))
         assertEquals("", plan.error)
@@ -62,21 +62,21 @@ class ExternalApkPolicyTest {
             },
         )
         val plan = ExternalApkPolicy.plan(
-            requested = listOf("com.rifsxd.ksunext"),
+            requested = listOf("me.weishu.kernelsu"),
             detected = detected,
             selfPackages = setOf(MigrationPaths.SELF_PACKAGE),
             onDevice = onDevice,
             verifiedState = true,
         )
         val results = uninstaller.uninstall(plan)
-        assertEquals(listOf("com.rifsxd.ksunext"), calls)
+        assertEquals(listOf("me.weishu.kernelsu"), calls)
         assertTrue(results.single().ok)
     }
 
     @Test
     fun failedPmCallIsReportedNotRetried() {
         val uninstaller = ExternalPackageUninstaller(pm = { 1 })
-        val plan = ApkUninstallPlan(selected = listOf("com.rifsxd.ksunext"), skipped = emptyList())
+        val plan = ApkUninstallPlan(selected = listOf("me.weishu.kernelsu"), skipped = emptyList())
         val results = uninstaller.uninstall(plan)
         assertFalse(results.single().ok)
         assertEquals(1, results.single().exitCode)
@@ -87,7 +87,7 @@ class ExternalApkPolicyTest {
         var called = false
         val uninstaller = ExternalPackageUninstaller(pm = { called = true; 0 })
         val results = uninstaller.uninstall(
-            ApkUninstallPlan(selected = listOf("com.rifsxd.ksunext"), skipped = emptyList(), error = "X"),
+            ApkUninstallPlan(selected = listOf("me.weishu.kernelsu"), skipped = emptyList(), error = "X"),
         )
         assertTrue(results.isEmpty())
         assertFalse(called)
