@@ -123,11 +123,11 @@ class MigrationDetectorTest {
         val inventory = PackageInventory(
             listOf(
                 Fixtures.packageFacts(10123, MigrationPaths.SELF_PACKAGE),
-                Fixtures.packageFacts(10124, "me.weishu.kernelsu"),
+                Fixtures.packageFacts(10124, "com.rifsxd.ksunext"),
             ),
         )
         val info = detect(Fixtures.probe(), inventory)
-        assertEquals(listOf("me.weishu.kernelsu"), info.managerPackages)
+        assertEquals(listOf("com.rifsxd.ksunext"), info.managerPackages)
     }
 
     @Test
