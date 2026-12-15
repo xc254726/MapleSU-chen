@@ -11,18 +11,12 @@ package dev.maplesu.manager
  * 永远不过，Web 管理器就报 `NORMAL_INDEPENDENT_RECOVERY_UNVERIFIED`。
  */
 object ManagerPackage {
-    /**
-     * 当前 applicationId，必须与 `manager/build.gradle.kts` 的 applicationId 一致。
-     * 方案 C：改回 `me.weishu.kernelsu`，与设备上能工作的官方 ko 认主包名对齐。
-     */
-    const val CURRENT = "me.weishu.kernelsu"
+    /** 当前 applicationId，必须与 `manager/build.gradle.kts` 的 applicationId 一致。 */
+    const val CURRENT = "com.chen"
 
-    /** 上一版品牌包名：只用于识别残留、排除自我，永不作为卸载或回装目标。 */
-    const val LEGACY = "com.chen"
-
-    /** 更早的历史包名：同上。 */
-    const val LEGACY_OLDEST = "dev.maplesu.manager"
+    /** 历史包名：只用于识别残留、排除自我，永不作为卸载或回装目标。 */
+    const val LEGACY = "dev.maplesu.manager"
 
     /** 自身包集合：永不当作寄生宿主、永不撤销授权、永不改写其 su 记录。 */
-    val SELF: Set<String> = setOf(CURRENT, LEGACY, LEGACY_OLDEST)
+    val SELF: Set<String> = setOf(CURRENT, LEGACY)
 }
