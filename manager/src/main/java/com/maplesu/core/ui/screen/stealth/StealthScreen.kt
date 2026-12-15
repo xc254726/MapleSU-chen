@@ -72,6 +72,9 @@ import com.maplesu.core.ui.navigation3.LocalNavigator
 import com.maplesu.core.ui.security.Stealth
 import com.maplesu.core.ui.security.StealthCodeStore
 import dev.maplesu.manager.litehidden.NormalHiddenEnv
+import dev.maplesu.manager.runtime.RootExec
+import dev.maplesu.manager.workmode.ModeRuntime
+import dev.maplesu.manager.workmode.WorkMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -91,6 +94,8 @@ fun StealthScreen() {
 
     var showCodeEditor by remember { mutableStateOf(false) }
     var confirmHide by remember { mutableStateOf(false) }
+    /** 明确失败原因弹窗——避免「点了没反应」。 */
+    var errorDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     // 读取密令与内核隐身状态
     LaunchedEffect(Unit) {
@@ -168,7 +173,23 @@ fun StealthScreen() {
             item {
                 RowCard(
                     onClick = {
-                        if (!busy) confirmHide = true
+                        if (busy) return@RowCard
+                        if (stealthState == 1) {
+                            // 已隐身时不提供关闭入口（拨号恢复），避免误点
+                            scope.launch { snackbar.showSnackbar("已隐身：请拨号 *#*#$dialCode#*#* 恢复") }
+                            return@RowCard
+                        }
+                        busy = true
+                        scope.launch {
+                            // 先做能力检查，不支持立刻说清楚，不进确认框
+                            val gate = withContext(Dispatchers.IO) { stealthGateReason(context) }
+                            busy = false
+                            if (gate != null) {
+                                errorDialog = "无法开启隐身" to gate
+                            } else {
+                                confirmHide = true
+                            }
+                        }
                     },
                 ) {
                     IconBadge(Icons.Outlined.VisibilityOff, tint = if (stealthState == 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
@@ -272,8 +293,7 @@ fun StealthScreen() {
                                 delay(800)
                                 navigator.pop()
                             }
-                            "NORMAL_NOT_SUPPORTED" -> snackbar.showSnackbar("当前模式不支持（需 Normal）")
-                            else -> snackbar.showSnackbar("隐藏失败：$result")
+                            else -> errorDialog = "隐藏失败" to stealthErrorText(result)
                         }
                     }
                 }) {
@@ -285,6 +305,50 @@ fun StealthScreen() {
             },
         )
     }
+
+    // ── 失败原因弹窗（替代一闪而过的 snackbar，避免「没反应」） ──
+    errorDialog?.let { (title, message) ->
+        AlertDialog(
+            onDismissRequest = { errorDialog = null },
+            title = { Text(title) },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { errorDialog = null }) { Text("知道了") }
+            },
+        )
+    }
+}
+
+/** 开启前的能力检查：返回 null 表示可继续；否则返回不能开的中文原因。 */
+private suspend fun stealthGateReason(context: android.content.Context): String? = withContext(Dispatchers.IO) {
+    val mode = runCatching { ModeRuntime.awaitPageMode(1_500L) }.getOrNull() ?: ModeRuntime.active
+    if (mode != WorkMode.KSU) {
+        return@withContext "当前不是 Normal/KSU 工作模式（或模式尚未就绪），无法卸载面具。\n\n" +
+            "包名 com.chen 不会被内核认主，没有 root，隐身链路跑不通。"
+    }
+    val cap = runCatching { RootExec.capability(context) }.getOrNull()
+    if (cap == null || !cap.available) {
+        return@withContext "没有可用的 root 通道，无法执行卸载。\n\n" +
+            "需要内核认主的管理器（root）才能开启隐身。"
+    }
+    null
+}
+
+/** 把内部错误码翻成用户能看懂的句子。 */
+private fun stealthErrorText(code: String): String = when (code) {
+    "NORMAL_NOT_SUPPORTED",
+    "NORMAL_MODE_CHANGED" -> "当前模式不支持隐身（需要 Normal/KSU）。"
+    "NORMAL_RECOVERY_UNAVAILABLE" -> "恢复组件不可用：需要 root（内核认主）才能卸载面具。"
+    "NORMAL_PARASITE_RESTORE_REQUIRED" -> "检测到寄生残留，请先完成恢复再开启隐身。"
+    "NORMAL_SESSION_UNREADABLE" -> "无法写入会话凭据（root 文件系统不可写）。"
+    "NORMAL_DAEMON_STOP_FAILED" -> "停止后台守护进程失败。"
+    "NORMAL_RECOVERY_PREPARE_FAILED",
+    "NORMAL_BOOT_RECOVERY_UNVERIFIED" -> "准备恢复包失败（多为 root 不足或磁盘不可写）。"
+    "NORMAL_INDEPENDENT_RECOVERY_UNVERIFIED" -> "恢复通道自检未通过，已中止，避免卸载后无法找回。"
+    "NORMAL_HIDDEN_BUSY" -> "上一次操作还在进行，请稍候。"
+    "NORMAL_PREPARE_FAILED", "NORMAL_ACTIVATE_FAILED", "NORMAL_RECOVERY_NOT_PREPARED" -> "执行隐藏失败。"
+    "ERROR" -> "执行时发生异常。"
+    else -> "隐藏失败：$code"
 }
 
 // ─────────────────────── 组件 ───────────────────────
