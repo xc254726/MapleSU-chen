@@ -30,9 +30,9 @@ class NormalHiddenUiContractTest {
         assertFalse(setter.contains("Stealth.setEnabledReporting(enabled)"))
         listOf("SettingsMiuix.kt", "SettingsMaterial.kt").forEach { name ->
             val skin = File("src/main/java/com/maplesu/core/ui/screen/settings/$name").readText()
-            // chen 二改：隐身行改为跳转独立 StealthScreen（含密令自定义 + 隐身开关），
-            // 恢复确认由 StealthScreen 的 AlertDialog 把关，不再直接调 onOpenNormalHidden。
-            assertTrue(skin.contains("Route.Stealth"))
+            // 用户要求（2026-12-15）：恢复原来的网页管理器流程，隐身行改回 onOpenNormalHidden。
+            assertTrue(skin.contains("if (card.operable && !card.enabled)"))
+            assertTrue(skin.contains("onClick = actions.onOpenNormalHidden"))
         }
     }
 

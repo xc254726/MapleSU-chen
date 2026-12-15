@@ -614,17 +614,31 @@ private fun KsuSwitchRowMiuix(row: KsuRowId, uiState: SettingsUiState, actions: 
 @Composable
 private fun StealthRowMiuix(uiState: SettingsUiState, actions: SettingsScreenActions) {
     val card = uiState.bFeatures.stealth
-    val nav = com.maplesu.core.ui.navigation3.LocalNavigator.current
     // 状态行只陈述事实：只有明确 ON 才说「已开启」；UNKNOWN 必须说「状态未知（读取失败）」。
     val status = stringResource(SettingsStatusCopy.statusRes(settingsStatusOf(card)))
     val title = stringResource(R.string.work_mode_stealth_title)
-    // chen 二改：三种状态统一跳转到独立「隐身」页面（含密令自定义 + 隐身开关）。
-    ArrowRowMiuix(
-        title = title,
-        summary = status,
-        icon = Icons.Rounded.VisibilityOff,
-        onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
-    )
+    if (card.operable && !card.enabled) {
+        ArrowRowMiuix(
+            title = title,
+            summary = stringResource(R.string.normal_hidden_entry_summary),
+            icon = Icons.Rounded.VisibilityOff,
+            onClick = actions.onOpenNormalHidden,
+        )
+    } else if (card.operable) {
+        SwitchRowMiuix(
+            title = title,
+            summary = status + " · " + stringResource(R.string.work_mode_stealth_summary),
+            icon = Icons.Rounded.VisibilityOff,
+            checked = card.enabled,
+            onCheckedChange = actions.onSetStealthEnabled,
+        )
+    } else {
+        BasicComponent(
+            title = title,
+            summary = status + " · " + stringResource(R.string.work_mode_stealth_unavailable),
+            startAction = { RowIconMiuix(Icons.Rounded.VisibilityOff, title) },
+        )
+    }
 }
 
 @Composable

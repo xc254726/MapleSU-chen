@@ -587,7 +587,6 @@ private fun KsuSwitchRowMaterial(row: KsuRowId, uiState: SettingsUiState, action
 @Composable
 private fun StealthRowMaterial(uiState: SettingsUiState, actions: SettingsScreenActions) {
     val card = uiState.bFeatures.stealth
-    val nav = com.maplesu.core.ui.navigation3.LocalNavigator.current
     // 状态行只陈述事实：只有明确 ON 才说「已开启」；UNKNOWN 必须说「状态未知（读取失败）」。
     val status = stringResource(SettingsStatusCopy.statusRes(settingsStatusOf(card)))
     if (card.operable && !card.enabled) {
@@ -595,21 +594,23 @@ private fun StealthRowMaterial(uiState: SettingsUiState, actions: SettingsScreen
             title = stringResource(R.string.work_mode_stealth_title),
             summary = stringResource(R.string.normal_hidden_entry_summary),
             icon = Icons.Filled.VisibilityOff,
-            onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
+            onClick = actions.onOpenNormalHidden,
         )
     } else if (card.operable) {
-        ArrowRowMaterial(
-            title = stringResource(R.string.work_mode_stealth_title),
-            summary = status,
+        SegmentedSwitchItem(
             icon = Icons.Filled.VisibilityOff,
-            onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
+            title = stringResource(R.string.work_mode_stealth_title),
+            summary = status + " · " + stringResource(R.string.work_mode_stealth_summary),
+            checked = card.enabled,
+            onCheckedChange = actions.onSetStealthEnabled,
         )
     } else {
-        ArrowRowMaterial(
-            title = stringResource(R.string.work_mode_stealth_title),
-            summary = status + " · " + stringResource(R.string.work_mode_stealth_unavailable),
-            icon = Icons.Filled.VisibilityOff,
-            onClick = { nav.push(com.maplesu.core.ui.navigation3.Route.Stealth) },
+        SegmentedListItem(
+            headlineContent = { Text(stringResource(R.string.work_mode_stealth_title)) },
+            supportingContent = {
+                Text(status + " · " + stringResource(R.string.work_mode_stealth_unavailable))
+            },
+            leadingContent = { Icon(Icons.Filled.VisibilityOff, null) },
         )
     }
 }

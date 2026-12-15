@@ -20,6 +20,7 @@ internal const val CHEN_SETTINGS_WORK_MODE_ROW_ENABLED: Boolean = false
 /**
  * chen 二改开关：设置页「网页管理器」入口（三卡之一）。
  *
- * 用户要求（2026-12-14）：网页管理器不要了。改回 `true` 即恢复。
+ * 用户要求（2026-12-15）：恢复原来的网页管理器。保持 `true`。
+ * （2026-12-14 曾设为 false 移除入口，后应用户要求恢复。）
  */
-internal const val CHEN_SETTINGS_WEB_ADMIN_ENABLED: Boolean = false
+internal const val CHEN_SETTINGS_WEB_ADMIN_ENABLED: Boolean = true
