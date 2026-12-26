@@ -68,7 +68,7 @@ fun installTargetBanner(
             // Ultra 也要把实际分区打出来：以前只有 Normal 带分区，Ultra 的日志里看不出
             // 这次修的是 boot 还是 init_boot，用户拿导出的镜像去刷时容易刷错。
             "$current · ${resources.getString(R.string.install_target_mode_ultra_summary)} · " +
-                (ready.partition ?: InstallPartitionPolicy.ULTRA_FIXED.wire)
+                (ready.partition ?: InstallPartitionPolicy.ULTRA_DEFAULT.wire)
 
         InstallPatchPath.NORMAL_KSU_LKM -> buildString {
             append(current)
