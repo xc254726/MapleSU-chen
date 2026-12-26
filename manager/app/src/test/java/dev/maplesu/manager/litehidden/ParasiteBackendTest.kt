@@ -386,6 +386,7 @@ class ParasiteBackendTest {
         managerApkPath = apk.absolutePath,
         managerVersionCode = 2,
         loaderSourcePath = loader.absolutePath,
+        managerPackage = "dev.maplesu.manager",
         tokenFactory = { token },
         pause = {},
         logger = logger,
