@@ -516,7 +516,7 @@ object LiteWebDaemonRestore {
         val result = handover.confirm(nonce,
             managerReady = {
                 val probe = runner.run(
-                    "pm path 'dev.maplesu.manager' && " +
+                    "pm path '${dev.maplesu.manager.ManagerPackage.CURRENT}' && " +
                         "[ \"\$(cat '${RecoveryPaths.HIDDEN_STATE}' 2>/dev/null)\" = 0 ]",
                 )
                 probe.code == 0 && probe.output.lineSequence().any { it.startsWith("package:/data/app/") }
@@ -765,8 +765,10 @@ object LiteWebDaemonMain {
             } else RuntimeRecoveryCommandRunner,
             logger = { System.err.println(it) },
             hidden = {
-                if (config.workMode == "KSU") hiddenState.currentHidden()?.let { it && normalKernel.state() == true }
-                else hiddenState.currentHidden()
+                if (config.workMode == "KSU") hiddenState.currentHidden()?.let {
+                    // 功能存在时必须 stealth=1（防止"没隐身就卸载"）；内核没这功能时只认 hidden 文件。
+                    it && (normalKernel.state() == true || !normalKernel.featurePresent())
+                } else hiddenState.currentHidden()
             },
             recoveryReady = {
                 DaemonRecoveryCode.ready() && LiteWebDaemonConfig.load() == currentConfig.get() && when (config.workMode) {
@@ -777,9 +779,10 @@ object LiteWebDaemonMain {
             },
         )
         val managerInstalled: () -> Boolean? = {
-            val packages = RuntimeRecoveryCommandRunner.run("pm list packages --user 0 'dev.maplesu.manager'")
+            val pkg = dev.maplesu.manager.ManagerPackage.CURRENT
+            val packages = RuntimeRecoveryCommandRunner.run("pm list packages --user 0 '$pkg'")
             if (packages.code != 0) null
-            else packages.output.lineSequence().any { it.trim() == "package:dev.maplesu.manager" }
+            else packages.output.lineSequence().any { it.trim() == "package:$pkg" }
         }
         normalHidden = DaemonNormalHidden(
             recoveryBundle, { config.workMode }, normalKernel, hiddenState, managerRemoval::uninstall,
@@ -847,6 +850,18 @@ object LiteWebDaemonMain {
             },
             currentPort = { currentConfig.get().port },
         )
+        // 拨号密令监听（仅 Normal/KSU）：真卸载后由本进程接听「再拨一次 → 恢复」。
+        // 注册失败只记日志，WebUI 恢复照旧可用。
+        if (config.workMode == "KSU") {
+            DaemonSecretCodeMonitor(
+                hiddenState = hiddenState,
+                onRestore = {
+                    val response = LiteWebDaemonRestore.respond("full")
+                    System.err.println("MAPLESU_SECRET_CODE_HTTP_${response.status}")
+                    response.status == 200 && response.body.contains("\"ok\":true")
+                },
+            ).start()
+        }
         try {
             // 日志进 liteweb.log（root 脚本已重定向 stderr）；token 由 LiteWebServer 脱敏。
             daemonServer = LiteWebDaemonServer(config, core, logger = { line -> System.err.println(line) }, onReady = lease::publish)

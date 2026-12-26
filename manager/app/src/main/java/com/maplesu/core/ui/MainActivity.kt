@@ -224,6 +224,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // 卡密门禁兜底：桌面入口已经先走 GateActivity，这里再挡一次非入口路径
+        // （am start / 拨号密令 / 模块快捷方式），避免绕过校验直接进管理器。
+        if (!com.maplesu.core.ui.gate.Gate.passed(this)) {
+            startActivity(Intent(this, com.maplesu.core.ui.gate.GateActivity::class.java))
+            finish()
+            return
+        }
         t3.attach(t3ForegroundOwner)
         lifecycleScope.launch {
             t3.secondsRemaining.collect { seconds ->
@@ -302,6 +309,9 @@ class MainActivity : ComponentActivity() {
             val announcementLaunch = rememberSaveable { savedInstanceState == null }
             val disabledSeconds by t3.secondsRemaining.collectAsStateWithLifecycle()
             val remoteNotice by t3.notice.collectAsStateWithLifecycle()
+            // 本地自定义公告优先：null = 从未设置（沿用远端），空串 = 用户明确选择不弹。
+            val noticeContext = LocalContext.current
+            val customNotice = remember { com.maplesu.core.ui.util.NoticePrefs.read(noticeContext) }
             val operationErrors by com.maplesu.core.ui.component.OperationErrors.pending.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) {
                 repeat(2) { withFrameNanos { } }
@@ -423,10 +433,8 @@ class MainActivity : ComponentActivity() {
                         homeViewModel.refreshAfterManagerRestore()
                         viewModel.refreshFullFeatured()
                     })
-                    com.maplesu.core.ui.component.T3AnnouncementPopup(
-                        content = remoteNotice,
-                        eligible = announcementLaunch && !skin.isRunning && !brandSession.onboardingEntered && operationErrors.isEmpty(),
-                    )
+                    // chen 二改：启动公告弹窗已移除（原本 T3AnnouncementPopup(customNotice ?: remoteNotice, ...)）。
+                    // 需要恢复时还原这一处调用即可，组件本体与 ANNOUNCEMENT_* 常量均未改动。
                     com.maplesu.core.ui.component.OperationErrorHost(operationErrors.firstOrNull())
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
@@ -484,6 +492,8 @@ class MainActivity : ComponentActivity() {
                             entry<Route.ThemeLayout>(swipeDismiss = swipeDismiss) { com.maplesu.core.ui.screen.settings.ThemeLayoutScreen() }
                             entry<Route.ThemeMedia>(swipeDismiss = swipeDismiss) { com.maplesu.core.ui.screen.settings.ThemeMediaScreen() }
                             entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
+                            entry<Route.AutoInput>(swipeDismiss = swipeDismiss) { com.maplesu.core.ui.screen.autoinput.AutoInputScreen() }
+                            entry<Route.Stealth>(swipeDismiss = swipeDismiss) { com.maplesu.core.ui.screen.stealth.StealthScreen() }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { SulogScreen() }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
                             entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { AppProfileTemplateScreen() }

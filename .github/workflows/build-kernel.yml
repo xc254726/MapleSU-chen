@@ -93,8 +93,10 @@ jobs:
           chmod +x kernel/normal/kernel/ksuinit
           make -C "$KDIR" M="$PWD/kernel/normal/kernel" \
             ARCH=arm64 LLVM=1 LLVM_IAS=1 CONFIG_KSU=m \
-            KSU_EXPECTED_SIZE=772 \
-            KSU_EXPECTED_HASH=30bafb57e3604afe93da13a1285516e043feb82b56a861a157b53ccaa27c3506 \
+            KSU_PACKAGE_NAME=com.chen \
+            KSU_MANAGER_PACKAGE=com.chen \
+            KSU_EXPECTED_SIZE=801 \
+            KSU_EXPECTED_HASH=352c382bc754804e81a77dfc31ff80f3759856b82ef3d494ab7314844a4219e8 \
             modules -j"$(nproc)"
           "${CLANG_PATH:+$CLANG_PATH/}llvm-strip" --strip-debug kernel/normal/kernel/kernelsu.ko
 

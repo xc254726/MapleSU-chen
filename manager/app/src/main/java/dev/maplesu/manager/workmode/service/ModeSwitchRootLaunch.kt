@@ -1,5 +1,6 @@
 package dev.maplesu.manager.workmode.service
 
+import dev.maplesu.manager.ManagerPackage
 /** Startup arguments contain public paths and uid only. Credentials travel in the socket. */
 internal data class ModeSwitchRootLaunch(
     val managerUid: Int,
@@ -35,7 +36,7 @@ internal data class ModeSwitchRootLaunch(
     }
 
     companion object {
-        const val PACKAGE = "dev.maplesu.manager"
+        const val PACKAGE = ManagerPackage.CURRENT
         const val TOKEN_FILE = "mode-switch-root.token"
         const val MAIN = "dev.maplesu.manager.workmode.service.ModeSwitchRootMain"
 

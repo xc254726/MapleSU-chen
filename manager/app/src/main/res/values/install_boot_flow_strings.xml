@@ -20,10 +20,10 @@
     <string name="install_partition_fixed">Fixed for this mode: %1$s</string>
     <string name="install_target_normal_ready">Patch %1$s · KernelSU %2$s</string>
     <string name="install_target_information">Installation details</string>
-    <string name="install_kernel_pairing_required_title">MapleSU pairing required</string>
-    <string name="install_kernel_pairing_required">Pair MapleSU first, then reopen this installation page.</string>
+    <string name="install_kernel_pairing_required_title">chen pairing required</string>
+    <string name="install_kernel_pairing_required">Pair chen first, then reopen this installation page.</string>
     <string name="install_kernel_image_unreadable">Select a complete stock boot image again.</string>
-    <string name="install_kernel_unavailable_hint">Select a stock boot image for this device, or update MapleSU and try again.</string>
+    <string name="install_kernel_unavailable_hint">Select a stock boot image for this device, or update chen and try again.</string>
     <string name="install_kernel_boot_image_hint">Please confirm you selected a boot image, rather than init_boot.</string>
 
     <!-- 直装：从当前设备分区读源镜像（不需要用户先选文件） -->
@@ -71,6 +71,8 @@
     <string name="install_boot_generate_failed">Could not generate a patch set for this kernel (%1$s)</string>
     <string name="install_boot_non_stock_image">This is not a stock image. Replace it and patch again (%1$s)</string>
     <string name="install_boot_saved_no_root">No access to the boot partition; the patched image was saved only.</string>
+    <string name="install_boot_partition_mismatch">The patched image does not match the target partition: requested %1$s, produced a %2$s layout. Stopped before exporting or writing anything.</string>
+    <string name="install_boot_ultra_init_notice">The Ultra init_boot carrier injects a kernel bridge into the init_boot ramdisk; it is not equivalent to the stock ramdisk, and booting it alone depends on this device\'s KMI bridge. If it does not boot, restore the original image and patch init_boot with Normal (KSU LKM) instead.</string>
     <string name="install_boot_saved_no_transaction">This entry cannot write a partition directly; the patched image was saved only.</string>
     <string name="install_boot_saved_release_mismatch">This image targets kernel %1$s but the running kernel is %2$s; the patched image was saved only.</string>
     <string name="install_paired_boot_title">Companion boot image</string>
@@ -90,7 +92,7 @@
     <string name="install_progress_step_existing">Image already patched</string>
     <string name="install_progress_step_counter">%1$d / %2$d</string>
     <string name="install_progress_hint_prepare_direct">Preparing the target partition and original image.</string>
-    <string name="install_progress_hint_prepare_environment">Updating the MapleSU runtime.</string>
+    <string name="install_progress_hint_prepare_environment">Updating the chen runtime.</string>
     <string name="install_progress_hint_read">Reading the selected image and verifying its size and digest.</string>
     <string name="install_progress_hint_patch">Matching the kernel, generating the patches and verifying the image.</string>
     <string name="install_progress_hint_write">Committing the transaction, writing the partition and reading it back.</string>

@@ -1,5 +1,6 @@
 package dev.maplesu.manager.liteweb.daemon
 
+import dev.maplesu.manager.ManagerPackage
 import android.util.Log
 import dev.maplesu.manager.litehidden.HostManifestCodec
 import dev.maplesu.manager.litehidden.RecoveryIdentity
@@ -24,7 +25,7 @@ class DaemonSuperuserPort(
     private val access: DaemonUltraSdkAccess,
     private val shell: DaemonShell,
     private val recoveryRoot: String = "/data/adb/maplesu/recovery",
-    private val managerPackage: String = "dev.maplesu.manager",
+    private val managerPackage: String = ManagerPackage.CURRENT,
 ) : LiteWebSuperuserPort {
     private var cachedCatalog: Pair<Long, LiteWebSuCatalog>? = null
     private val manager = LiteWebSuperuserManager(

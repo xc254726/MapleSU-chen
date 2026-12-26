@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.os.IBinder;
 import android.os.Process;
+import com.maplesu.core.BuildConfig;
 import org.lsposed.hiddenapibypass.HiddenApiBypass;
 import java.io.IOException;
 
@@ -31,7 +32,8 @@ public final class NativeSuDiscovery {
             .getDeclaredMethod("getPackagesForUid", int.class).invoke(packages, Process.myUid());
         if (names == null || names.length == 0) throw new IOException("SU_CALLER_PACKAGE_UNAVAILABLE");
         Intent intent = new Intent("dev.maplesu.manager.action.NATIVE_SU_PEEK")
-            .setComponent(new ComponentName("dev.maplesu.manager", "dev.maplesu.manager.runtime.NativeSuBrokerService"));
+            .setComponent(new ComponentName(BuildConfig.APPLICATION_ID,
+                "dev.maplesu.manager.runtime.NativeSuBrokerService"));
         Object activity = Class.forName("android.app.ActivityManager").getDeclaredMethod("getService").invoke(null);
         IBinder root = (IBinder) Class.forName("android.app.IActivityManager").getDeclaredMethod("peekService",
             Intent.class, String.class, String.class).invoke(activity, intent, null, names[0]);

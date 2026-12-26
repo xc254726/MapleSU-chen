@@ -213,7 +213,6 @@ fun HomePagerMiuix(
                             modifier = sideInset,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                        HomeBetaBanner(onClick = actions.onFeedbackClick)
                         if (state.showSafeModeBanner) {
                             HomeSafeModeBanner(onManageModules = actions.onManageModules)
                         }
@@ -310,7 +309,6 @@ fun HomePagerMiuix(
                             modifier = Modifier.fillMaxWidth(),
                             flat = flatHome,
                         )
-                        About7kCard(showModes = aboutShowsModes, modifier = Modifier.fillMaxWidth(), flat = flatHome)
                         }
                     }
                 }
@@ -772,32 +770,6 @@ private fun InstallKernelCard(
             onClick = onClick,
         )
     }
-}
-
-@Composable
-private fun About7kCard(
-    showModes: Boolean,
-    modifier: Modifier = Modifier,
-    flat: Boolean = false,
-) {
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    val title = stringResource(R.string.about_maple_title)
-    HomeCard(flat = flat, modifier = modifier) {
-        ArrowPreference(
-            title = title,
-            summary = stringResource(R.string.about_maple_entry_summary),
-            startAction = {
-                Icon(
-                    imageVector = Icons.Rounded.Info,
-                    contentDescription = title,
-                    modifier = Modifier.padding(end = 6.dp),
-                    tint = colorScheme.onBackground,
-                )
-            },
-            onClick = { showAbout = true },
-        )
-    }
-    AboutMapleDialogMiuix(show = showAbout, showModes = showModes, onDismiss = { showAbout = false })
 }
 
 @Composable

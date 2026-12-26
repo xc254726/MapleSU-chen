@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeveloperMode
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.History
@@ -54,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -61,6 +64,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maplesu.core.R
+import com.maplesu.core.ui.component.NoticeEditorDialogMaterial
+import com.maplesu.core.ui.util.NoticePrefs
 import com.maplesu.core.ui.component.material.ExpressiveScaffold
 import com.maplesu.core.ui.component.material.SegmentedColumn
 import com.maplesu.core.ui.component.material.SegmentedDropdownItem
@@ -112,6 +117,8 @@ fun SettingPagerMaterial(
     )
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
     var showUninstall by rememberSaveable { mutableStateOf(false) }
+    var showNoticeEditor by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     ExpressiveScaffold(
         topBar = {
@@ -146,6 +153,7 @@ fun SettingPagerMaterial(
                 )
 
                 // 工作模式与隐藏：同组。入口是否可见只看 policy / WorkModeEntryPolicy。
+                val settingsNav = com.maplesu.core.ui.navigation3.LocalNavigator.current
                 val activeMode = modePolicy.mode
                 val workModeRow = dev.maplesu.manager.workmode.ui.workModeSettingsRowState(
                     showSettingsRow = uiState.workModeEntry.showSettingsRow,
@@ -155,7 +163,9 @@ fun SettingPagerMaterial(
                 SegmentedColumn(
                     modifier = GroupPadding,
                     content = buildList {
-                        if (workModeRow.visible) {
+                        // chen 二改：设置页「工作模式」行整体停用（Ultra 入口一并不要）。
+                        // workModeRow 计算保留，模式策略与 UI 契约断言不受影响。
+                        if (CHEN_SETTINGS_WORK_MODE_ROW_ENABLED && workModeRow.visible) {
                             add {
                                 ArrowRowMaterial(
                                     title = stringResource(R.string.work_mode),
@@ -170,6 +180,23 @@ fun SettingPagerMaterial(
                                     enabled = workModeRow.enabled,
                                 )
                             }
+                        }
+                        add {
+                            ArrowRowMaterial(
+                                title = stringResource(R.string.autoinput_title),
+                                summary = stringResource(R.string.autoinput_entry_summary),
+                                icon = Icons.Filled.Edit,
+                                onClick = { settingsNav.push(com.maplesu.core.ui.navigation3.Route.AutoInput) },
+                            )
+                        }
+                        // chen 二改：设置页「启动公告」行停用（弹窗与偏好代码保留）。
+                        if (CHEN_SETTINGS_NOTICE_ROW_ENABLED) add {
+                            ArrowRowMaterial(
+                                title = stringResource(R.string.notice_editor_title),
+                                summary = stringResource(R.string.notice_entry_summary),
+                                icon = Icons.Filled.Notifications,
+                                onClick = { showNoticeEditor = true },
+                            )
                         }
                         // H3/H7：Lite 隐藏「设置项」（独立页；仅 Ultra 且未隐藏时可见）。
                         // Normal 的隐藏语义是 KSU stealth，不使用 Lite 寄生入口。
@@ -350,7 +377,7 @@ fun SettingPagerMaterial(
                                 )
                             }
                         }
-                        if (modePolicy.shows(SettingsSection.KSU_WEB_ADMIN) && bf.webAdmin.show) {
+                        if (CHEN_SETTINGS_WEB_ADMIN_ENABLED && modePolicy.shows(SettingsSection.KSU_WEB_ADMIN) && bf.webAdmin.show) {
                             add {
                                 if (bf.webAdmin.operable) {
                                     SegmentedSwitchItem(
@@ -441,6 +468,13 @@ fun SettingPagerMaterial(
                         onDismissRequest = { showUninstall = false },
                     )
                 }
+                NoticeEditorDialogMaterial(
+                    show = showNoticeEditor,
+                    initialText = NoticePrefs.read(context).orEmpty(),
+                    onSave = { NoticePrefs.write(context, it) },
+                    onReset = { NoticePrefs.clear(context) },
+                    onDismiss = { showNoticeEditor = false },
+                )
                 if (showBottomSheet) {
                     SendLogBottomSheet(
                         onDismiss = { showBottomSheet = false },

@@ -22,7 +22,7 @@ def sha256(path: Path) -> str:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel", choices=["beta", "stable"], required=True)
-    parser.add_argument("--repo", default="FengQiuFQ/MapleSU")
+    parser.add_argument("--repo", default="xc254726/MapleSU-chen")
     parser.add_argument("--version-name", required=True)
     parser.add_argument("--version-code", type=int, required=True)
     parser.add_argument("--tag", required=True)
@@ -69,14 +69,14 @@ def main():
         else:
             manifest_body = custom_notes
     elif head_body:
-        notes_body = f"MapleSU Manager Beta 更新。\n\n{head_body}" if args.channel == "beta" and not head_body.startswith("MapleSU") else head_body
+        notes_body = f"chen Manager Beta 更新。\n\n{head_body}" if args.channel == "beta" and not head_body.startswith("chen") else head_body
     else:
         usage = (
             "\n\n可直接覆盖安装上一版本，保留应用数据。\n\n"
             "已有 Ultra 部署需使用本版重新修补所选 `boot` 或 `init_boot`，"
             "刷入对应分区与槽位并重启，才能交付新的驻留组件。本版生成的镜像请使用本版或更新版本执行恢复。"
         )
-        header = "MapleSU Manager Beta 更新。" if args.channel == "beta" else f"## MapleSU {args.version_name}"
+        header = "chen Manager Beta 更新。" if args.channel == "beta" else f"## chen {args.version_name}"
         notes_body = f"{header}\n\n{commits}{usage}"
 
     notes = (

@@ -249,11 +249,8 @@ fun ThemeLayoutScreen() {
     ThemePage(stringResource(R.string.theme_layout_title), { nav.pop() }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ThemeCard(Modifier.padding(12.dp)) {
-                listOf(ThemeHomeLayout.Large to stringResource(R.string.theme_home_large),
-                    ThemeHomeLayout.Small to stringResource(R.string.theme_home_small),
-                    ThemeHomeLayout.Three to stringResource(R.string.theme_home_three)).forEach { (value,title) ->
-                    ThemeChoice(title,selectedLayout == value) { changeLayout(value) }
-                }
+                // chen 固定三卡片：不再提供大卡片/小卡片，选项只作展示。
+                ThemeChoice(stringResource(R.string.theme_home_three), true) { }
                 ThemeText(stringResource(R.string.theme_home_layout_scope),Modifier.padding(16.dp),secondary=true)
             } }
             item { ThemeCard(Modifier.padding(horizontal=12.dp)) {
@@ -291,7 +288,7 @@ fun ThemeMediaScreen() {
                     "isMusicEnabled" to stringResource(R.string.theme_music), "isAutoPlayEnabled" to stringResource(R.string.theme_music_autoplay), "isLoopingEnabled" to stringResource(R.string.theme_music_loop), "isSoundEffectEnabled" to stringResource(R.string.theme_sound)).forEach { (key,title) ->
                     ThemeSwitch(title,j.optBoolean(key)) { operations.edit(mapOf(key to it)) }
                 }
-                ThemeRow(stringResource(R.string.theme_title_text), when(titleMode) { "kernelsu" -> "KernelSU"; "custom" -> stringResource(R.string.theme_custom); else -> "MapleSU" }, Icons.Rounded.Title) {
+                ThemeRow(stringResource(R.string.theme_title_text), when(titleMode) { "kernelsu" -> "KernelSU"; "custom" -> stringResource(R.string.theme_custom); else -> "chen" }, Icons.Rounded.Title) {
                     changeTitleMode(when(titleMode) { "default" -> "kernelsu"; "kernelsu" -> "custom"; else -> "default" })
                 }
                 if (titleMode == "custom") {

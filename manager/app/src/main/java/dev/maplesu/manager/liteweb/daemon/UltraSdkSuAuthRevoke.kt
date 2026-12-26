@@ -1,5 +1,6 @@
 package dev.maplesu.manager.liteweb.daemon
 
+import dev.maplesu.manager.ManagerPackage
 import dev.maplesu.manager.liteweb.LiteWebUnhideCodes
 import dev.maplesu.manager.runtime.ultra.UltraRuntimeClient
 import java.io.File
@@ -11,7 +12,7 @@ import java.util.zip.ZipFile
 class UltraSdkSuAuthRevoke(
     private val shell: DaemonShell,
     private val recoveryRoot: String = "/data/adb/maplesu/recovery",
-    private val managerPackage: String = "dev.maplesu.manager",
+    private val managerPackage: String = ManagerPackage.CURRENT,
     loadSdk: (String) -> Boolean = UltraSdkLibrary::load,
 ) : DaemonSuAuthRevoke {
     private val access = DaemonUltraSdkAccess(shell, recoveryRoot, managerPackage, loadSdk)
@@ -53,7 +54,7 @@ sealed interface DaemonUltraSdkResult {
 class DaemonUltraSdkAccess(
     private val shell: DaemonShell,
     private val recoveryRoot: String = "/data/adb/maplesu/recovery",
-    private val managerPackage: String = "dev.maplesu.manager",
+    private val managerPackage: String = ManagerPackage.CURRENT,
     private val loadSdk: (String) -> Boolean = UltraSdkLibrary::load,
     private val bootId: () -> String? = {
         runCatching { File("/proc/sys/kernel/random/boot_id").readText().trim() }.getOrNull()

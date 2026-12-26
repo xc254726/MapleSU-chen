@@ -1,5 +1,6 @@
 package dev.maplesu.manager.litehidden
 
+import dev.maplesu.manager.ManagerPackage
 import dev.maplesu.manager.workmode.WorkMode
 
 /**
@@ -60,7 +61,7 @@ object HiddenHostPolicy {
     const val ARM64 = "arm64-v8a"
 
     /** MapleSU 自身包名（自身永远不能当宿主）。 */
-    val SELF_PACKAGES: Set<String> = setOf("dev.maplesu.manager")
+    val SELF_PACKAGES: Set<String> = ManagerPackage.SELF
 
     /** 宿主选择页文案（测试锁定长度与禁用词）。 */
     const val PICKER_TITLE = "选择寄生应用"

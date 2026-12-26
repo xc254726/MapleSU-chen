@@ -168,7 +168,6 @@ fun HomePagerMaterial(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            HomeBetaBanner(onClick = actions.onFeedbackClick)
             if (state.showSafeModeBanner) {
                 HomeSafeModeBanner(onManageModules = actions.onManageModules)
             }
@@ -231,7 +230,6 @@ fun HomePagerMaterial(
                 modifier = Modifier.fillMaxWidth(),
             )
             InfoCard(systemInfo = state.systemInfo)
-            About7kCard(showModes = aboutShowsModes)
         }
         }
     }
@@ -503,27 +501,6 @@ internal fun MaterialStatusCard(
             }
         }
     }
-}
-
-@Composable
-private fun About7kCard(
-    showModes: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    var showAbout by rememberSaveable { mutableStateOf(false) }
-    val title = stringResource(R.string.about_maple_title)
-    SegmentedColumn(modifier = modifier.fillMaxWidth()) {
-        item {
-            SegmentedListItem(
-                onClick = { showAbout = true },
-                headlineContent = { Text(title) },
-                supportingContent = { Text(stringResource(R.string.about_maple_entry_summary)) },
-                leadingContent = { Icon(Icons.Rounded.Info, title) },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            )
-        }
-    }
-    if (showAbout) AboutMapleDialogMaterial(showModes = showModes, onDismiss = { showAbout = false })
 }
 
 @Composable

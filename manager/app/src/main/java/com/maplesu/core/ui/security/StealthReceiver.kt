@@ -46,8 +46,11 @@ class StealthReceiver : BroadcastReceiver() {
         // 因为清单里只声明了 scheme,所以会收到"所有"密令。
         val dialed = intent.data?.host ?: return
 
-        // 定稿（H3/H7）：Lite 隐藏功能**不提供拨号密令**（真卸载后 App 接收器不存在，
-        // 恢复唯一入口是 WebUI）。KSU 的内核 stealth 拨号密令路径完全保持不变。
+        // 定稿（H3/H7）：拨号密令只负责**恢复**（关掉隐身 / 还原界面）。
+        // 隐藏（真卸载管理器）由**设置页**的「隐身」行触发（NormalHiddenEnv → activate）。
+        // 卸载后本接收器随包消失，恢复由 root 守护进程侧的 DaemonSecretCodeMonitor
+        // 接听同一个密令完成（包不在 + 隐藏标记=1 → 重装 APK + 还原图标）。
+        // Lite（Ultra）不提供这套（恢复入口是 WebUI）。
 
         // 防暴力猜：默认密令是公开的 70707，任何人都能在拨号盘上乱试。
         // 连错到上限就临时挡下（纯内存计数，重启/进程被杀即清 —— 限流窗口只活在本进程内存里，

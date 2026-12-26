@@ -19,6 +19,13 @@ import com.maplesu.core.ui.navigation3.LocalNavigator
 import com.maplesu.core.ui.navigation3.WorkModeNavigation
 import dev.maplesu.manager.workmode.WorkMode
 
+/**
+ * chen 二改总闸：目标模式选择器是否保留 Ultra（`WorkMode.LITE`）。
+ *
+ * `false` = 只提供 Normal（KSU / LKM），避免误选 Ultra 刷 init_boot；改回 `true` 恢复上游原行为。
+ */
+internal const val CHEN_ULTRA_TARGET_ENABLED: Boolean = false
+
 /** 选择框确认按钮的外观：皮肤只看这份，不再判断业务状态。 */
 enum class WorkModeSheetButtonStyle {
     /** 用户主题色。 */
@@ -231,7 +238,11 @@ fun WorkModeTargetSheet(
     onSelect: (WorkMode) -> Unit,
     onDismiss: () -> Unit,
     note: String? = stringResource(R.string.work_mode_target_install_note),
-    options: List<WorkModeSheetOption> = remember { WorkMode.entries.map { WorkModeSheetOption(it) } },
+    options: List<WorkModeSheetOption> = remember {
+        WorkMode.entries
+            .filter { CHEN_ULTRA_TARGET_ENABLED || it != WorkMode.LITE }
+            .map { WorkModeSheetOption(it) }
+    },
 ) {
     var picked by remember(show) { mutableStateOf(selected) }
     val canSelect = options.any { it.mode == picked && it.enabled }

@@ -100,7 +100,7 @@ jobs:
               -validity 10000 \
               -storepass android \
               -keypass android \
-              -dname "CN=MapleSU CI"
+              -dname "CN=chen CI"
             echo "MAPLE_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
             echo "MAPLE_RELEASE_STORE_PASSWORD=android" >> "$GITHUB_ENV"
             echo "MAPLE_RELEASE_KEY_ALIAS=ci" >> "$GITHUB_ENV"

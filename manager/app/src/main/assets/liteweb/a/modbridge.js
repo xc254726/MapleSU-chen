@@ -1,4 +1,4 @@
-/* MapleSU browser transport for the fixed KernelSU annotated object surface (GPL-3.0-or-later). */
+/* chen browser transport for the fixed KernelSU annotated object surface (GPL-3.0-or-later). */
 (function () {
   "use strict";
   if (window.ksu) return;

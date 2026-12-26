@@ -94,7 +94,7 @@ android {
     dependenciesInfo { includeInApk = false }
 
     defaultConfig {
-        applicationId = "dev.maplesu.manager"
+        applicationId = "com.chen"
         minSdk = 31
         targetSdk = 37
         versionCode = managerVersionCode
@@ -606,6 +606,8 @@ dependencies {
     implementation(platform(libs.okhttp.bom))
     implementation(libs.okhttp)
     implementation(libs.material.kolor)
+    // 卡密启动页（GateActivity）用它在付款面板里生成本地二维码
+    implementation("com.google.zxing:core:3.5.3")
     implementation(libs.appiconloader)
     implementation(libs.commons.compress)
     implementation(libs.xz)

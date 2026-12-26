@@ -121,7 +121,7 @@ jobs:
             CHANNEL="stable"
             TAG="${GITHUB_REF_NAME}"
             VERSION_NAME="${TAG#v}"
-            APK_NAME="MapleSU_${TAG}_${VERSION_CODE}-release.apk"
+            APK_NAME="chen_${TAG}_${VERSION_CODE}-release.apk"
           elif [ "${{ inputs.channel }}" = "stable" ]; then
             CHANNEL="stable"
             VERSION_NAME="${{ inputs.version_name }}"
@@ -131,12 +131,12 @@ jobs:
             fi
             TAG="v${VERSION_NAME#v}"
             VERSION_NAME="${TAG#v}"
-            APK_NAME="MapleSU_${TAG}_${VERSION_CODE}-release.apk"
+            APK_NAME="chen_${TAG}_${VERSION_CODE}-release.apk"
           else
             CHANNEL="beta"
             TAG="nightly-${DATE_UTC}-${SHORT_SHA}"
             VERSION_NAME="Beta-${DATE_UTC}-${SHORT_SHA}"
-            APK_NAME="MapleSU-${VERSION_NAME}.apk"
+            APK_NAME="chen-${VERSION_NAME}.apk"
           fi
           echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -160,12 +160,12 @@ jobs:
           APK_FILE="$(ls manager/app/build/outputs/apk/release/*.apk | head -n 1)"
           BADGING="$("$AAPT2" dump badging "$APK_FILE" | head -n 1)"
           echo "$BADGING"
-          echo "$BADGING" | grep -q "name='dev.maplesu.manager'"
+          echo "$BADGING" | grep -q "name='com.chen'"
           echo "$BADGING" | grep -q "versionCode='${{ steps.meta.outputs.version_code }}'"
           echo "$BADGING" | grep -q "versionName='${{ steps.meta.outputs.version_name }}'"
           CERT_OUT="$("$APKSIGNER" verify --verbose --print-certs "$APK_FILE")"
           echo "$CERT_OUT"
-          echo "$CERT_OUT" | grep -qi "30bafb57e3604afe93da13a1285516e043feb82b56a861a157b53ccaa27c3506"
+          echo "$CERT_OUT" | grep -qi "352c382bc754804e81a77dfc31ff80f3759856b82ef3d494ab7314844a4219e8"
 
       - name: Prepare Release Assets
         env:
@@ -191,7 +191,7 @@ jobs:
           TAG="${{ steps.meta.outputs.tag }}"
           ASSETS=("dist/${{ steps.meta.outputs.apk_name }}" "dist/maplesu-client-${{ steps.meta.outputs.version_name }}.aar")
           RELEASE_FLAGS=()
-          RELEASE_TITLE="MapleSU ${{ steps.meta.outputs.version_name }}"
+          RELEASE_TITLE="chen ${{ steps.meta.outputs.version_name }}"
           if [ "${{ steps.meta.outputs.channel }}" = "beta" ]; then
             ASSETS+=("dist/update.json")
             RELEASE_FLAGS+=(--prerelease --latest=false)
@@ -217,5 +217,5 @@ jobs:
           if gh release view update >/dev/null 2>&1; then
             gh release upload update dist/update.json --clobber
           else
-            gh release create update dist/update.json --title "MapleSU Beta Channel Index" --notes "In-app Beta update metadata." --prerelease
+            gh release create update dist/update.json --title "chen Beta Channel Index" --notes "In-app Beta update metadata." --prerelease
           fi

@@ -1,5 +1,6 @@
 package dev.maplesu.manager.liteweb.daemon
 
+import dev.maplesu.manager.ManagerPackage
 import dev.maplesu.manager.liteweb.*
 import dev.maplesu.manager.recovery.RecoveryPaths
 import org.json.JSONObject
@@ -7,7 +8,7 @@ import org.json.JSONObject
 /** Fresh KSU helper per request; continues working from the independent recovery bundle. */
 class DaemonNormalSuperuserPort(private val shell: DaemonShell) : LiteWebSuperuserPort {
     override val uidScoped = true
-    private val protected = setOf("dev.maplesu.manager")
+    private val protected = ManagerPackage.SELF
 
     @Synchronized
     override fun snapshot(): LiteWebSuResult<LiteWebSuSnapshot> {

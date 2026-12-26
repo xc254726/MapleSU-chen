@@ -267,7 +267,7 @@ case "${'$'}1" in
     exec /data/adb/maplesu/bin/sepolicy "${'$'}@"
     ;;
   --version|-v|version)
-    echo "ksud (MapleSU compatibility entry)"
+    echo "ksud (chen compatibility entry)"
     exit 0
     ;;
   "")

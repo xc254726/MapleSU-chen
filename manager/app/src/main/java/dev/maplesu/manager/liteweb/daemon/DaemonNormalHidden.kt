@@ -14,6 +14,14 @@ class DaemonNormalKernel(private val shell: DaemonShell = DaemonRuntimeShell) {
     fun state(): Boolean? = execute("state")
     fun set(enabled: Boolean): Boolean = execute(if (enabled) "on" else "off") == enabled
 
+    /**
+     * 内核到底带不带 stealth 功能：readiness / state 任一能跑通 = 带；
+     * 两个都跑不通 = 内核没这功能（例如官方 KernelSU 内核）。
+     * 用于降级判定：**功能不存在时跳过 stealth 步骤**，隐藏/恢复只做真卸载与重装；
+     * 功能存在但写失败仍然 fail-closed（不卸载）。
+     */
+    fun featurePresent(): Boolean = execute("readiness") != null || execute("state") != null
+
     private fun execute(operation: String): Boolean? = runCatching {
         val result = shell.run("'${RecoveryPaths.LIB_DIR}/libksud_ksu.so' normal-recovery $operation")
         val lines = result.output.lineSequence().map(String::trim).filter { it.startsWith(MARKER) }.toList()
@@ -51,16 +59,23 @@ class DaemonNormalHidden(
     fun ready(): Boolean = runCatching {
         val verified = bundle.verify()
         val manifest = verified.manifest
+        // stealth 功能存在时必须 readiness 通过；内核根本没这功能则降级放行（只做真卸载/重装）。
+        val stealthOk = !kernel.featurePresent() || kernel.ready()
         mode() == "KSU" && independentCodeReady() && bootReady() && hostBackupsAbsent() && verified.ok && manifest?.packageName == DaemonManagerUninstall.PACKAGE &&
-            manifest.items.any { it.role == "NORMAL_RECOVERY_HELPER" && it.relativePath == "lib/libksud_ksu.so" } && kernel.ready()
+            manifest.items.any { it.role == "NORMAL_RECOVERY_HELPER" && it.relativePath == "lib/libksud_ksu.so" } && stealthOk
     }.getOrDefault(false)
 
     @Synchronized
     fun activate(): String {
         if (!ready()) return failure("NORMAL_INDEPENDENT_RECOVERY_UNVERIFIED")
-        val previous = kernel.state() ?: return failure("NORMAL_KERNEL_STATE_UNAVAILABLE")
+        // 内核没 stealth 功能时跳过这一步：隐藏的实质是"真卸载 + 可恢复"；
+        // 功能存在时才要求写成功（写失败照旧 fail-closed，绝不卸载）。
+        val stealthPresent = kernel.featurePresent()
+        val previous = if (stealthPresent) {
+            kernel.state() ?: return failure("NORMAL_KERNEL_STATE_UNAVAILABLE")
+        } else null
         val previousFile = hiddenFile.currentHidden()
-        if (!kernel.set(true) || kernel.state() != true) {
+        if (stealthPresent && previous != null && (!kernel.set(true) || kernel.state() != true)) {
             return failure(if (rollback(previous, previousFile)) "NORMAL_STEALTH_ON_UNVERIFIED" else "NORMAL_STEALTH_ROLLBACK_FAILED")
         }
         val written = hiddenFile.setHidden(true, null)
@@ -76,8 +91,8 @@ class DaemonNormalHidden(
         return failure(if (reverted) "NORMAL_UNINSTALL_UNVERIFIED" else "NORMAL_STEALTH_ROLLBACK_FAILED")
     }
 
-    private fun rollback(previous: Boolean, previousFile: Boolean?): Boolean {
-        val kernelOk = kernel.set(previous) && kernel.state() == previous
+    private fun rollback(previous: Boolean?, previousFile: Boolean?): Boolean {
+        val kernelOk = if (previous == null) true else kernel.set(previous) && kernel.state() == previous
         val file = previousFile ?: false
         hiddenFile.setHidden(file, null)
         return kernelOk && hiddenFile.currentHidden() == file
@@ -87,6 +102,9 @@ class DaemonNormalHidden(
     fun restoreKernel(): RecoveryCleanupResult {
         if (mode() != "KSU" || !runCatching(hostBackupsAbsent).getOrDefault(false)) {
             return RecoveryCleanupResult(false, "NORMAL_RECOVERY_MODE_MISMATCH")
+        }
+        if (!kernel.featurePresent()) {
+            return RecoveryCleanupResult(true, steps = listOf("kernel_stealth_off:skipped"))
         }
         if (!kernel.set(false) || kernel.state() != false) {
             return RecoveryCleanupResult(false, "NORMAL_STEALTH_OFF_UNVERIFIED", listOf("kernel_stealth_off:failed"))
