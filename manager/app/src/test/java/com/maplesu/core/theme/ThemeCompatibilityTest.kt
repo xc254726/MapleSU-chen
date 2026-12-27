@@ -58,8 +58,21 @@ class ThemeCompatibilityTest {
         assertThrows(IllegalArgumentException::class.java) { FptContainer.read(ByteArrayInputStream(traversal),temporary.newFolder()) }
         val valid = fixture("theme.json" to "{}".toByteArray())
         assertThrows(Exception::class.java) { FptContainer.read(ByteArrayInputStream(valid.copyOf(valid.size-1)),temporary.newFolder()) }
-        valid[valid.lastIndex] = (valid.last().toInt() xor 0x7f).toByte()
-        assertThrows(Exception::class.java) { FptContainer.read(ByteArrayInputStream(valid),temporary.newFolder()) }
+        // Deterministic invalid padding: encrypt valid zip with NoPadding and fill with 0x11 (17 > block size).
+        // (Flipping one byte of a PKCS5 ciphertext depends on the entry timestamp, so it can flake.)
+        val zip = ByteArrayOutputStream()
+        ZipOutputStream(zip).use { out ->
+            out.putNextEntry(ZipEntry("theme.json").apply { time = 0L })
+            out.write("{}".toByteArray()); out.closeEntry()
+        }
+        val raw = zip.toByteArray()
+        val padded = raw + ByteArray(16 - raw.size % 16) { 0x11 }
+        val iv = ByteArray(16) { it.toByte() }
+        val rawCipher = Cipher.getInstance("AES/CBC/NoPadding")
+        rawCipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(MessageDigest.getInstance("SHA-256")
+            .digest("FolkPatchThemeSecretKey2025".toByteArray()), "AES"), IvParameterSpec(iv))
+        val badPadding = iv + rawCipher.doFinal(padded)
+        assertThrows(Exception::class.java) { FptContainer.read(ByteArrayInputStream(badPadding),temporary.newFolder()) }
     }
 
     @Test fun explicitFalseAndAbsentLocaleRemainDistinct() {
