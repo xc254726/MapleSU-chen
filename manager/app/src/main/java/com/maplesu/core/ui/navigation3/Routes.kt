@@ -52,10 +52,8 @@ sealed interface Route : NavKey, Parcelable {
     @Parcelize @Serializable data object ThemeLayout : Route
     @Parcelize @Serializable data object ThemeMedia : Route
 
-    /** 自动输入/监听：设置页入口，功能本体在 autoinput 包。 */
-    @Parcelize @Serializable data object AutoInput : Route
-
-    /** 隐身独立页（chen 二改）：拨号密令自定义 + 隐身开关，样式同监听页。 */
+    /** 隐身独立页（chen 二改）：拨号密令自定义 + 隐身开关，样式同原监听页。 */
+    // （2026-12-27 监听/自动输入 Route 已随功能整体移除而删除。）
     @Parcelize @Serializable data object Stealth : Route
 
     @Parcelize

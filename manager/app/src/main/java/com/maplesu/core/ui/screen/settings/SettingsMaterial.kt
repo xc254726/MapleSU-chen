@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeveloperMode
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FolderOff
@@ -180,14 +179,6 @@ fun SettingPagerMaterial(
                                     enabled = workModeRow.enabled,
                                 )
                             }
-                        }
-                        add {
-                            ArrowRowMaterial(
-                                title = stringResource(R.string.autoinput_title),
-                                summary = stringResource(R.string.autoinput_entry_summary),
-                                icon = Icons.Filled.Edit,
-                                onClick = { settingsNav.push(com.maplesu.core.ui.navigation3.Route.AutoInput) },
-                            )
                         }
                         // chen 二改：设置页「启动公告」行停用（弹窗与偏好代码保留）。
                         if (CHEN_SETTINGS_NOTICE_ROW_ENABLED) add {

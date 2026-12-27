@@ -725,6 +725,14 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
         runCatching { dev.maplesu.manager.installer.InstallerServiceClient.retireLegacyTaskId(this) }
             .onFailure { Log.w(TAG, "安装事务:残留任务清理失败(忽略,不影响启动): ", it) }
 
+        // ── 监听（autoinput）残留清理（chen 二改，2026-12-27）────────────
+        // 监听/自动输入功能已整体移除；这里把老版本装到设备上的常驻监听
+        // （keeper/supervisor/daemon、/data/adb/auto_input、service.d/late-load.d
+        // 开机脚本）一次性清掉。与上面的例外同规则：后台 daemon 线程、runCatching、
+        // 失败只记日志、无 root 时下次启动重试 —— 不发任何启动期同步 root 调用。
+        runCatching { com.maplesu.core.ui.util.AutoInputResidueCleanup.start(this) }
+            .onFailure { Log.w(TAG, "autoinput:残留清理调度失败(忽略,不影响启动): ", it) }
+
         // MapleSU does not migrate or rewrite another root provider's data.
 
         // ── Ultra 环境预热 + 自动就绪（2026-10-29）───────────────────────

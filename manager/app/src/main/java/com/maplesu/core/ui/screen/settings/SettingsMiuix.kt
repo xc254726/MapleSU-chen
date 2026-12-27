@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Adb
 import androidx.compose.material.icons.rounded.AdminPanelSettings
@@ -193,16 +192,9 @@ fun SettingPagerMiuix(
                     }
                 }
 
-                // 监听与启动公告：同组一张卡片。
-                item(key = "auto-input") {
-                    val settingsNav = com.maplesu.core.ui.navigation3.LocalNavigator.current
+                // 启动公告卡片（chen 二改：监听/自动输入已整体移除，2026-12-27）。
+                item(key = "notice") {
                     SettingsCardMiuix {
-                        ArrowRowMiuix(
-                            title = stringResource(R.string.autoinput_title),
-                            summary = stringResource(R.string.autoinput_entry_summary),
-                            icon = Icons.Filled.Edit,
-                            onClick = { settingsNav.push(com.maplesu.core.ui.navigation3.Route.AutoInput) },
-                        )
                         // chen 二改：设置页「启动公告」行停用（弹窗与偏好代码保留）。
                         if (CHEN_SETTINGS_NOTICE_ROW_ENABLED) {
                             ArrowRowMiuix(
