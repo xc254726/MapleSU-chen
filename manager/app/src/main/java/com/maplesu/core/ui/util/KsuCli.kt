@@ -515,7 +515,8 @@ fun listModules(): String {
         it.id32 == dev.maplesu.manager.modules.LiteScriptModuleBackend.ZYGISK_HOST_ID &&
             it.runState == dev.maplesu.manager.ultra.model.MapleSuModRunState.RUNNING
     }
-    val lite = JSONArray(dev.maplesu.manager.modules.LiteScriptModuleBackend.get(ksuApp).listJson(zygiskAvailable))
+    val inventory = dev.maplesu.manager.modules.LiteScriptModuleBackend.get(ksuApp).readListInventory()
+    val lite = JSONArray(inventory.toJson(zygiskAvailable || inventory.providesZygisk))
     for (index in 0 until lite.length()) {
         merged.put(lite.getJSONObject(index))
     }
@@ -974,8 +975,10 @@ fun installBoot(
     // 只有"安装页显式选了目标"或 Normal 路径才播报目标行：旧调用点（无 targetMode）的
     // Ultra 输出保持逐字节不变（既有 instrumentation 测试断言了 output 的首行/为空）。
     val announceTarget = targetMode != null || requestedTarget == InstallTargetMode.NORMAL
-    // 内嵌 KMI 目录只在 Normal 目标下探测（Ultra 不需要 ksud，也不该多起一个 root shell）。
+        // 内嵌 KMI 目录只在 Normal 目标下探测（Ultra 不需要 ksud，也不该多起一个 root shell）。
     val kmiCatalog = if (requestedTarget == InstallTargetMode.NORMAL) packagedKmiCatalog() else null
+    val customLkmUri = if (requestedTarget == InstallTargetMode.NORMAL) (lkm as? LkmSelection.LkmUri)?.uri else null
+    val explicitKmi = (lkm as? LkmSelection.KmiString)?.value?.trim()?.takeIf { it.isNotEmpty() }
     val targetDecision = InstallTargetDispatch.decide(
         InstallTargetRequest(
             target = requestedTarget,
@@ -985,6 +988,8 @@ fun installBoot(
             availableKmis = kmiCatalog,
             sdkInt = android.os.Build.VERSION.SDK_INT,
             availablePartitions = availablePartitions,
+            explicitKmi = explicitKmi,
+            customLkm = customLkmUri != null,
         ),
     )
     when (targetDecision) {
@@ -1016,28 +1021,56 @@ fun installBoot(
             }
             when (targetDecision.path) {
                 InstallPatchPath.NORMAL_KSU_LKM -> {
-                    // The producer reads a boot file's own kernel KMI. A kernel-less init_boot
-                    // uses the explicit target KMI, or the current-device default as in ksud.
-                    val policy = dev.maplesu.manager.ksu.KsuInstallPolicy.evaluate(
-                        bootUri != null, targetDecision.kmi ?: (lkm as? LkmSelection.KmiString)?.value
-                            ?: dev.maplesu.manager.installer.KmiRule.parse(release.orEmpty()),
-                        lkm is LkmSelection.LkmUri, ota,
-                        targetDecision.partition, allowShell, enableAdb, forceBackup, blockModules,
-                        directInstall = bootUri == null,
-                    )
-                    if (policy !is dev.maplesu.manager.ksu.KsuInstallDecision.Allowed) {
-                        val message = ksuApp.getString(R.string.install_image_required)
-                        onStderr(message)
-                        return FlashResult(78, message, false, FlashOutcome.FAILED, installationSubmitted = false)
+                    var stagedLkmFile: File? = null
+                    try {
+                        if (customLkmUri != null) {
+                            val koFile = File.createTempFile("ksu-custom-lkm-", ".ko", ksuApp.cacheDir)
+                            val copied = runCatching {
+                                copyInstallerImage(customLkmUri, koFile)
+                                koFile.setReadable(true, false)
+                                true
+                            }.getOrDefault(false)
+                            if (!copied || !koFile.isFile || koFile.length() <= 0L) {
+                                koFile.delete()
+                                val message = ksuApp.getString(R.string.install_only_support_ko_file)
+                                onStderr(message)
+                                return FlashResult(1, message, false, FlashOutcome.FAILED, installationSubmitted = false)
+                            }
+                            stagedLkmFile = koFile
+                        }
+                        val policy = dev.maplesu.manager.ksu.KsuInstallPolicy.evaluate(
+                            bootUriPresent = bootUri != null,
+                            kmi = explicitKmi ?: targetDecision.kmi
+                                ?: dev.maplesu.manager.installer.KmiRule.parse(release.orEmpty())
+                                ?: dev.maplesu.manager.installer.KsuKmiDetector.detectFromVendorModules(),
+                            lkmIsUri = customLkmUri != null,
+                            ota = ota,
+                            partition = targetDecision.partition,
+                            allowShell = allowShell,
+                            enableAdb = enableAdb,
+                            forceBackup = forceBackup,
+                            blockModules = blockModules,
+                            directInstall = bootUri == null,
+                            module = stagedLkmFile,
+                            explicitKmi = explicitKmi != null,
+                        )
+                        if (policy !is dev.maplesu.manager.ksu.KsuInstallDecision.Allowed) {
+                            val message = ksuApp.getString(R.string.install_image_required)
+                            onStderr(message)
+                            return FlashResult(78, message, false, FlashOutcome.FAILED, installationSubmitted = false)
+                        }
+                        return installStockTarget(
+                            requestedTarget, requireNotNull(targetDecision.partition), bootUri,
+                            installationTaskId, restoreOriginalImage, originalManagerPackage,
+                            existingRootConflictAccepted, variantId, policy.options, kmiCatalog,
+                            onStdout, onStderr, onStage, selectedImageOnly = !downloaded,
+                            lenovoSigning = lenovoSigning,
+                            vivoInputs = vivoInputs,
+                            ota = ota,
+                        )
+                    } finally {
+                        stagedLkmFile?.delete()
                     }
-                    return installStockTarget(
-                        requestedTarget, requireNotNull(targetDecision.partition), bootUri,
-                        installationTaskId, restoreOriginalImage, originalManagerPackage,
-                        existingRootConflictAccepted, variantId, policy.options, kmiCatalog,
-                        onStdout, onStderr, onStage, selectedImageOnly = !downloaded,
-                        lenovoSigning = lenovoSigning,
-                        vivoInputs = vivoInputs,
-                    )
                 }
 
                 InstallPatchPath.ULTRA_ULTRA_KERNEL -> Unit // 继续下方既有 Ultra 实现
@@ -1045,7 +1078,8 @@ fun installBoot(
         }
     }
 
-    if (ota || lkm !is LkmSelection.KmiNone && !(resolvedPartition == "init_boot" && lkm is LkmSelection.KmiString) ||
+    if ((ota && bootUri != null) ||
+        lkm !is LkmSelection.KmiNone && !(resolvedPartition == "init_boot" && lkm is LkmSelection.KmiString) ||
         allowShell || enableAdb || forceBackup || blockModules.isNotBlank()) {
         Log.w(TAG, "MAPLESU_INSTALL_REQUEST_UNSUPPORTED")
         val message = ksuApp.getString(R.string.install_image_required)
@@ -1068,6 +1102,7 @@ fun installBoot(
         pairedBootUri = pairedBootUri,
         pairedSourceSha256 = pairedSourceSha256,
         pairedBootSha256 = pairedBootSha256,
+        ota = ota,
     )
 }
 
@@ -1172,6 +1207,7 @@ private fun installStockTarget(
     pairedBootUri: Uri? = null,
     pairedSourceSha256: String? = null,
     pairedBootSha256: String? = null,
+    ota: Boolean = false,
     verifyScope: () -> Unit = {},
 ): FlashResult {
     check(pairedBootUri == null || target == InstallTargetMode.ULTRA && partition == "init_boot" &&
@@ -1185,26 +1221,27 @@ private fun installStockTarget(
     var preparedRestoreOriginal = restoreOriginal
     var nativePrepareSubmitted: Boolean? = null
     var preparedBridgeArtifact: dev.maplesu.image.UltraInitBootProducer.Artifact? = null
-    val componentArtifact by lazy {
-        if (target == InstallTargetMode.ULTRA && partition == "init_boot" && pairedBootUri == null &&
-            initBootArtifact?.isKmiComponent != false) {
-            val rawRelease = deviceKernelRelease().orEmpty()
-            val kmi = initBootKmi?.let { dev.maplesu.manager.ultrakernel.UltraKernelFlow.matchInitBootKmi(ksuApp, it) ?: it }
-                ?: initBootArtifact?.componentKmi?.takeIf(String::isNotBlank)
-                ?: dev.maplesu.manager.ultrakernel.UltraKernelFlow.matchInitBootKmi(ksuApp, rawRelease)
-                ?: dev.maplesu.manager.installer.KmiRule.parse(rawRelease)
-                ?: error("ULTRA_INIT_TARGET_KMI_REQUIRED")
-            (initBootArtifact ?: requireNotNull(dev.maplesu.manager.ultrakernel.UltraKernelFlow.initBootArtifact(ksuApp, kmi)) {
-                if (dev.maplesu.manager.ultrakernel.UltraKernelFlow.availableInitBootKmis(ksuApp).isEmpty()) {
-                    "ULTRA_INIT_COMPONENT_UNAVAILABLE: " + ksuApp.getString(R.string.ultra_init_components_unavailable)
-                } else {
-                    "ULTRA_INIT_KMI_COMPONENT_MISSING:$kmi"
-                }
-            }).also {
-                check(it.isKmiComponent) { "ULTRA_INIT_TARGET_COMPONENT_KMI:$kmi:${it.componentKmi}" }
+    var preparedKernelRelease: String? = null
+    fun resolveComponentArtifact(releaseOverride: String? = null): dev.maplesu.image.UltraInitBootProducer.Artifact? {
+        if (target != InstallTargetMode.ULTRA || partition != "init_boot" || pairedBootUri != null ||
+            initBootArtifact?.isKmiComponent == false) return null
+        val rawRelease = releaseOverride?.takeIf(String::isNotBlank) ?: deviceKernelRelease().orEmpty()
+        val kmi = initBootKmi?.let { dev.maplesu.manager.ultrakernel.UltraKernelFlow.matchInitBootKmi(ksuApp, it) ?: it }
+            ?: initBootArtifact?.componentKmi?.takeIf(String::isNotBlank)
+            ?: dev.maplesu.manager.ultrakernel.UltraKernelFlow.matchInitBootKmi(ksuApp, rawRelease)
+            ?: dev.maplesu.manager.installer.KmiRule.parse(rawRelease)
+            ?: error("ULTRA_INIT_TARGET_KMI_REQUIRED")
+        return (initBootArtifact ?: requireNotNull(dev.maplesu.manager.ultrakernel.UltraKernelFlow.initBootArtifact(ksuApp, kmi)) {
+            if (dev.maplesu.manager.ultrakernel.UltraKernelFlow.availableInitBootKmis(ksuApp).isEmpty()) {
+                "ULTRA_INIT_COMPONENT_UNAVAILABLE: " + ksuApp.getString(R.string.ultra_init_components_unavailable)
+            } else {
+                "ULTRA_INIT_KMI_COMPONENT_MISSING:$kmi"
             }
-        } else null
+        }).also {
+            check(it.isKmiComponent) { "ULTRA_INIT_TARGET_COMPONENT_KMI:$kmi:${it.componentKmi}" }
+        }
     }
+    val componentArtifact by lazy { resolveComponentArtifact(preparedKernelRelease) }
     val bridgeArtifact by lazy {
         if (componentArtifact != null) componentArtifact
         else if (bootUri == null && (ModeRuntime.active == null || ModeRuntime.active == target.workMode)) preparedBridgeArtifact
@@ -1274,7 +1311,9 @@ private fun installStockTarget(
         }
         onStage(InstallStage.PATCHING)
         if (target == InstallTargetMode.ULTRA) {
-            val selectedArtifact = explicitArtifact ?: bridgeArtifact
+            val selectedArtifact = explicitArtifact
+                ?: (if (ota && partition == "init_boot") resolveComponentArtifact(preparedKernelRelease) else null)
+                ?: bridgeArtifact
             val pairedDeployment = if (selectedArtifact?.isKmiComponent != true && explicitArtifact == null &&
                 partition == "init_boot" && bootUri != null && pairedBootSnapshot != null) {
                 val expected = InstallerServiceClient.decodeSnapshot(pairedBootSnapshot)
@@ -1319,7 +1358,13 @@ private fun installStockTarget(
             kmiCatalog = { kmiCatalog },
             appUid = if (exportOnly) null else android.os.Process.myUid(),
         )
-        return when (val result = producer.produceCandidate(source, requireNotNull(normalOptions), onStdout, onStderr,
+        val effectiveNormalOptions = requireNotNull(normalOptions).let { opts ->
+            val otaKmi = if (ota && opts.partition == "init_boot") {
+                preparedKernelRelease?.let { dev.maplesu.manager.installer.KmiRule.parse(it) }
+            } else null
+            if (!otaKmi.isNullOrBlank()) opts.copy(kmi = otaKmi) else opts
+        }
+        return when (val result = producer.produceCandidate(source, effectiveNormalOptions, onStdout, onStderr,
             onCommand = { receipt ->
                 dev.maplesu.manager.ksu.KsuLog.record("boot-patch", dev.maplesu.manager.runtime.ultra.UltraSdkLogging.redact(
                     "argv=${receipt.argv} code=${receipt.result.code} stdout=${receipt.result.outText} stderr=${receipt.result.errText}"))
@@ -1402,7 +1447,7 @@ private fun installStockTarget(
     val active = ModeRuntime.active
     verifyScope()
     try {
-        if (active != null && active != target.workMode) {
+        if (!ota && active != null && active != target.workMode) {
             InstallerServiceClient.rememberModeSwitchTask(ksuApp, id)
             val facade = ModeSwitchRuntime.facadeOrNull() ?: ModeSwitchRuntime.initialize(ksuApp)
             val progress: (String) -> Unit = { stage ->
@@ -1474,8 +1519,13 @@ private fun installStockTarget(
         val result = StockInstallFlow.install(
             ksuApp, id, target, partition, bootUri, restoreOriginal, originalManager, conflictAccepted,
             onPrepared = { prepared ->
+                preparedKernelRelease = prepared.getString("kernelRelease")?.takeIf(String::isNotBlank)
                 preparedRestoreOriginal = prepared.getParcelableArrayList<android.os.Bundle>("partitionRows").orEmpty().any {
                     it.getString("sourceSha256") != it.getString("preSha256")
+                }
+                if (ota) {
+                    val slot = prepared.getString("slotSuffix").orEmpty()
+                    if (slot.isNotBlank()) onStdout("- Target OTA slot: $slot (${preparedKernelRelease.orEmpty()})")
                 }
                 prepared.getString("baselineDirectory")?.takeIf(String::isNotBlank)?.let {
                     onStdout(ksuApp.getString(R.string.install_originals_saved, it))
@@ -1493,8 +1543,9 @@ private fun installStockTarget(
             signingOptions = lenovoSigning,
             signing = signing,
             log = onStdout,
-            initBootArtifact = if (bootUri == null) componentArtifact else bridgeArtifact,
+            initBootArtifact = if (bootUri == null) (if (ota) resolveComponentArtifact() else componentArtifact) else bridgeArtifact,
             onPrepareSubmitted = { nativePrepareSubmitted = true },
+            ota = ota,
             resolveInitBootArtifact = if (bootUri != null) null else { paired ->
                 (initBootArtifact?.let {
                     dev.maplesu.manager.ultrakernel.UltraInitBootTargetResolver.resolve(it, paired,
@@ -1759,7 +1810,7 @@ fun downloadBoot(
     blockModules: String,
     onStdout: (String) -> Unit,
     onStderr: (String) -> Unit,
-    /** 目标工作模式（见 [installBoot]）；下载按同一个已选分区提取镜像。 */
+    /** 目标工作模式（见 [installBoot]）；下载按同一个已选分区提取镜像并导出修补文件。 */
     targetMode: InstallTargetMode = InstallTargetMode.DEFAULT,
     installationTaskId: String? = null,
     variantId: String? = null,
@@ -1767,8 +1818,12 @@ fun downloadBoot(
     existingRootConflictAccepted: Boolean = false,
     restoreOriginalImage: Boolean = false,
     originalManagerPackage: String? = null,
+    lenovoSigning: dev.maplesu.manager.installer.LenovoSigningOptions = dev.maplesu.manager.installer.LenovoSigningOptions(),
+    vivoInputs: dev.maplesu.manager.installer.VivoCompatibilityInputs = dev.maplesu.manager.installer.VivoCompatibilityInputs(),
 ): FlashResult {
-    if (lkm !is LkmSelection.KmiNone || allowShell || enableAdb || forceBackup || blockModules.isNotBlank()) {
+    if ((lkm !is LkmSelection.KmiNone && lkm !is LkmSelection.KmiString &&
+            !(targetMode == InstallTargetMode.NORMAL && lkm is LkmSelection.LkmUri)) ||
+        allowShell || enableAdb || forceBackup || blockModules.isNotBlank()) {
         val message = ksuApp.getString(R.string.install_image_required)
         onStderr(message)
         return FlashResult(78, message, false)
@@ -1780,27 +1835,52 @@ fun downloadBoot(
         return FlashResult(78, message, false)
     }
     val bootFile = File.createTempFile("download-boot-", ".img", ksuApp.cacheDir)
+    val client = newDownloadClient()
+    var probedRemoteKmi: String? = null
     try {
         onStdout("- Downloading and extracting $partition image")
-        DataSourceChannel(newDownloadClient(), url).use { channel ->
-            val magic = readMagic(channel)
-            val image = ExtractImage(bootFile, onStdout)
-            if (magic == "CrAU") {
-                image.consumePayload(channel, partition)
-            } else {
-                image.consume(channel, partition)
+        val rangeOpened = runCatching { DataSourceChannel(client, url) }.getOrNull()
+        if (rangeOpened != null) {
+            rangeOpened.use { channel ->
+                val magic = readMagic(channel)
+                when (magic) {
+                    "CrAU" -> {
+                        if (partition == "init_boot" && lkm is LkmSelection.KmiNone) {
+                            probedRemoteKmi = runCatching { ExtractImage.probePayload(channel, withKmi = true).kmi }.getOrNull()
+                            channel.position(0)
+                        }
+                        ExtractImage(bootFile, onStdout).consumePayload(channel, partition)
+                    }
+                    "ANDR" -> {
+                        streamDirectBootImage(client, url, bootFile, onStdout)
+                    }
+                    else -> {
+                        if (partition == "init_boot" && lkm is LkmSelection.KmiNone) {
+                            probedRemoteKmi = runCatching { ExtractImage.probe(channel, withKmi = true).kmi }.getOrNull()
+                            channel.position(0)
+                        }
+                        ExtractImage(bootFile, onStdout).consume(channel, partition)
+                    }
+                }
             }
+        } else {
+            streamDirectBootImage(client, url, bootFile, onStdout)
         }
-        // Remote and local images share validation and the same MapleSU capability boundary.
-        return installBoot(Uri.fromFile(bootFile), lkm, false, partition,
+        val effectiveLkm = if (partition == "init_boot" && lkm is LkmSelection.KmiNone && !probedRemoteKmi.isNullOrBlank()) {
+            LkmSelection.KmiString(probedRemoteKmi!!)
+        } else lkm
+        // Matches KernelSU "Download and patch a file": patch and export to Download/ without requiring Root.
+        return installBoot(Uri.fromFile(bootFile), effectiveLkm, false, partition,
             allowShell, enableAdb, forceBackup, blockModules, onStdout, onStderr,
-            installationTaskId = installationTaskId, targetMode = targetMode, downloaded = true,
+            installationTaskId = installationTaskId, targetMode = targetMode, downloaded = false,
             variantId = variantId, onStage = onStage,
             existingRootConflictAccepted = existingRootConflictAccepted,
-            restoreOriginalImage = restoreOriginalImage, originalManagerPackage = originalManagerPackage)
+            restoreOriginalImage = restoreOriginalImage, originalManagerPackage = originalManagerPackage,
+            lenovoSigning = lenovoSigning, vivoInputs = vivoInputs)
     } catch (e: Exception) {
+        dev.maplesu.manager.installer.rethrowInstallerCancellation(e)
         Log.w(TAG, "Boot download or extraction failed", e)
-        val message = ksuApp.getString(R.string.install_image_invalid)
+        val message = "${ksuApp.getString(R.string.install_image_invalid)} (${e.message ?: e.javaClass.simpleName})"
         onStderr(message)
         return FlashResult(1, message, false)
     } finally {
@@ -1808,21 +1888,89 @@ fun downloadBoot(
     }
 }
 
+private fun streamDirectBootImage(
+    client: OkHttpClient,
+    url: String,
+    destination: File,
+    onStdout: (String) -> Unit,
+) {
+    val request = okhttp3.Request.Builder().url(url).header("Accept-Encoding", "identity").build()
+    client.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw java.io.IOException("HTTP ${response.code}")
+        val length = response.body.contentLength()
+        if (length > dev.maplesu.manager.ImageRepository.MAX_IMAGE_BYTES) {
+            throw java.io.IOException("IMAGE_SIZE_LIMIT")
+        }
+        onStdout("- Downloading direct boot image" + if (length > 0) " ($length bytes)" else "")
+        response.body.byteStream().use { input ->
+            destination.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    total += count
+                    if (total > dev.maplesu.manager.ImageRepository.MAX_IMAGE_BYTES) {
+                        throw java.io.IOException("IMAGE_SIZE_LIMIT")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                if (total < 4096) throw java.io.IOException("IMAGE_TOO_SMALL")
+                output.fd.sync()
+            }
+        }
+    }
+    val report = dev.maplesu.image.BootImageInspector.inspect(destination)
+    if (report.headerVersion !in 0..4) throw java.io.IOException("EXPECTED_AOSP_BOOT_HEADER")
+}
+
 suspend fun probeRemoteBootPartitions(url: String): ProbeResult = withContext(Dispatchers.IO) {
     Log.d(TAG, "probe start: $url")
-    val channel = DataSourceChannel(newDownloadClient(), url)
-    Log.d(TAG, "probe connected, size=${channel.size()}")
-    val magic = readMagic(channel)
-    Log.d(TAG, "probe magic: $magic")
-    // Only list the partitions here; the KMI is extracted later when the
-    // payload is downloaded for patching.
-    val result = if (magic == "CrAU") {
-        ExtractImage.probePayload(channel, withKmi = false)
+    val client = newDownloadClient()
+    val rangeOpened = runCatching { DataSourceChannel(client, url) }
+    val channel = rangeOpened.getOrNull()
+    if (channel != null) {
+        channel.use { ch ->
+            Log.d(TAG, "probe connected, size=${ch.size()}")
+            val magic = readMagic(ch)
+            Log.d(TAG, "probe magic: $magic")
+            when (magic) {
+                "CrAU" -> ExtractImage.probePayload(ch, withKmi = false)
+                "ANDR" -> {
+                    val header = ch.readFully(0, minOf(4096L, ch.size()))
+                        ?: throw java.io.IOException("Failed to read boot image header")
+                    val part = dev.maplesu.manager.installer.InstallPartitionPolicy.imagePartition(
+                        java.io.ByteArrayInputStream(header)
+                    )?.wire ?: "boot"
+                    ProbeResult(listOf(part), null)
+                }
+                else -> ExtractImage.probe(ch, withKmi = false)
+            }
+        }
     } else {
-        ExtractImage.probe(channel, withKmi = false)
+        // Fallback for direct .img URLs hosted on servers without HTTP 206 Range support.
+        val request = okhttp3.Request.Builder().url(url).header("Accept-Encoding", "identity").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw rangeOpened.exceptionOrNull() ?: java.io.IOException("HTTP ${response.code}")
+            val header = ByteArray(4096)
+            var readTotal = 0
+            val stream = response.body.byteStream()
+            while (readTotal < header.size) {
+                val n = stream.read(header, readTotal, header.size - readTotal)
+                if (n <= 0) break
+                readTotal += n
+            }
+            if (readTotal >= 64 && String(header, 0, 8, StandardCharsets.ISO_8859_1) == "ANDROID!") {
+                val part = dev.maplesu.manager.installer.InstallPartitionPolicy.imagePartition(
+                    java.io.ByteArrayInputStream(header, 0, readTotal)
+                )?.wire ?: "boot"
+                ProbeResult(listOf(part), null)
+            } else {
+                throw rangeOpened.exceptionOrNull() ?: java.io.IOException("Server does not support HTTP Range for archive probing")
+            }
+        }
     }
-    Log.d(TAG, "probe partitions: ${result.partitions}")
-    result
 }
 
 private fun newDownloadClient(): OkHttpClient {
@@ -1857,9 +2005,23 @@ fun rootAvailable(): Boolean {
 }
 
 suspend fun getCurrentKmi(): String = withContext(Dispatchers.IO) {
+    val release = deviceKernelRelease().orEmpty()
+    val detected = dev.maplesu.manager.installer.KsuKmiDetector.detect(release).kmi?.takeIf {
+        dev.maplesu.manager.installer.KsuKmiMatrix.contains(it)
+    } ?: dev.maplesu.manager.installer.KsuKmiDetector.detectFromVendorModules()
+    if (!detected.isNullOrBlank()) return@withContext detected
+    val daemon = File(ksuApp.applicationInfo.nativeLibraryDir, "libksud_ksu.so")
+    val local = runCatching {
+        dev.maplesu.manager.runtime.ultra.ProcessSuExec.exec(
+            listOf(daemon.path, "boot-info", "current-kmi"), 5_000, null
+        ).takeIf { it.ok }?.output?.trim()
+    }.getOrNull()
+    if (!local.isNullOrBlank()) return@withContext local
     val shell = getRootShell()
-    val cmd = "boot-info current-kmi"
-    ShellUtils.fastCmd(shell, "${getKsuDaemonPath()} $cmd")
+    if (shell.isRoot) {
+        val cmd = "boot-info current-kmi"
+        ShellUtils.fastCmd(shell, "${getKsuDaemonPath()} $cmd").trim()
+    } else ""
 }
 
 /**
@@ -1901,10 +2063,7 @@ internal suspend fun getPersistedStealthFlag(): Boolean? = withContext(Dispatche
 }
 
 suspend fun getSupportedKmis(): List<String> = withContext(Dispatchers.IO) {
-    val shell = getRootShell()
-    val cmd = "boot-info supported-kmis"
-    val out = shell.newJob().add("${getKsuDaemonPath()} $cmd").to(ArrayList(), null).exec().out
-    out.filter { it.isNotBlank() }.map { it.trim() }
+    packagedKmiCatalog() ?: dev.maplesu.manager.installer.KsuKmiMatrix.KMIS
 }
 
 /**

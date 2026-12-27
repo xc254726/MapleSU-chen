@@ -219,6 +219,36 @@ class KsuCommandConstructionTest {
     }
 
     @Test
+    fun bootPatchSupportsCustomModuleAndKgSuffixedKmi() {
+        val out = outDir()
+        val src = sourceImage()
+        val ko = tmp.newFile("custom_kernelsu.ko").apply { writeBytes(ByteArray(32)) }
+        val customCmd = KsuCommands.bootPatch(
+            daemon, src, out, "candidate.img",
+            KsuBootPatchOptions(
+                partition = "boot",
+                kmi = "android17-6.18-kg6",
+                module = ko,
+                explicitKmi = true,
+            ),
+        )
+        assertTrue(customCmd.containsAll(listOf("--partition", "boot")))
+        assertTrue(customCmd.containsAll(listOf("-m", ko.absolutePath)))
+        assertFalse(customCmd.contains("--kmi"))
+
+        val kgCmd = KsuCommands.bootPatch(
+            daemon, src, out, "candidate2.img",
+            KsuBootPatchOptions(
+                partition = "boot",
+                kmi = "android17-6.18-kg6",
+                explicitKmi = true,
+            ),
+        )
+        assertTrue(kgCmd.containsAll(listOf("--kmi", "android17-6.18-kg6")))
+        assertFalse(kgCmd.contains("-m"))
+    }
+
+    @Test
     fun debugInfoAndBootInfoShapes() {
         // Windows 上没有 /tmp；镜像参数必须是真实存在的临时文件（lead 集成验证 #2）
         val image = tmp.newFile("boot.img").apply { writeBytes(ByteArray(8)) }

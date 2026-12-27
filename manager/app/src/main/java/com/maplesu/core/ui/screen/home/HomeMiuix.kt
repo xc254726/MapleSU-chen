@@ -465,7 +465,6 @@ internal fun StatusCard(
                 val statusContentColor = when {
                     themeArt.file != null -> themeArt.foreground
                     decoration != null -> Color.White
-                    state.showInstalledUnready -> colorScheme.onSurface
                     else -> homeStatusContentColor()
                 }
 
@@ -480,7 +479,6 @@ internal fun StatusCard(
                             // Green denotes confirmed readiness; artwork takes priority.
                             color = when {
                                 decoration != null || themeArt.file != null -> Color.Transparent
-                                state.showInstalledUnready -> colorScheme.surface
                                 else -> homeStatusContainerColor()
                             },
                             contentColor = statusContentColor,
@@ -545,8 +543,8 @@ internal fun StatusCard(
                                 ) {
                                     if (!state.showInstalledStatus || !themeArt.hideIcon) Icon(
                                         modifier = Modifier.size(110.dp).testTag("home-status-default-check"),
-                                        imageVector = if (state.showEnvironmentReady) Icons.Rounded.CheckCircleOutline else Icons.Rounded.Info,
-                                        tint = if (state.showEnvironmentReady) Color(0xFF36D167) else statusContentColor,
+                                        imageVector = Icons.Rounded.CheckCircleOutline,
+                                        tint = Color(0xFF36D167),
                                         contentDescription = null
                                     )
                                 }

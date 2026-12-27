@@ -63,8 +63,7 @@ object HiddenStartupConfirm {
         realObservation: Boolean,
     ): Boolean = when {
         transitionPending -> true
-        !hiddenObserved -> true
-        hiddenSeedOn && !realObservation -> true
+        hiddenSeedOn && (!hiddenObserved || !realObservation) -> true
         else -> false
     }
 
@@ -105,13 +104,13 @@ object HiddenStartupConfirm {
             hiddenSeedOn = LiteHiddenRuntime.lastKnownOn() || LiteHiddenRuntime.currentState() == LiteHiddenState.ON,
             realObservation = LiteHiddenRuntime.hasRealObservation(),
         )
-    }.getOrDefault(true)
+    }.getOrDefault(false)
 
     fun masking(context: Context): Boolean = runCatching {
         val mode = displayMode(context)
         if (mode == WorkMode.KSU) normalState(context) == 1
         else masks(LiteHiddenRuntime.currentState(), LiteHiddenRuntime.lastKnownOn(), mode)
-    }.getOrDefault(true)
+    }.getOrDefault(false)
 
     /**
      * 隐藏是否生效（决定首页是否走「未安装」伪装）。

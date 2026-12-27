@@ -247,6 +247,95 @@ public final class UltraInitBootProducer {
         return produce(source, output, artifact, null);
     }
 
+    /**
+     * Production force-patch entry: runs strict {@link #produce} first, and if foreign ramdisk
+     * markers, non-canonical metadata, or leftover block-device trailer bytes block strict
+     * recovery capture, sanitizes the trailer and applies {@link UltraInitRamdisk#installLenient}.
+     */
+    public static Report produceWithForceFallback(File source, File output, Artifact artifact) throws IOException {
+        try {
+            return produce(source, output, artifact, null);
+        } catch (IOException error) {
+            if (error instanceof java.io.InterruptedIOException || Thread.currentThread().isInterrupted()) {
+                throw error;
+            }
+            String msg = error.getMessage() == null ? "" : error.getMessage();
+            if (msg.contains("ARTIFACT_REQUIRED") || msg.contains("TARGET_BINDING_REQUIRED") ||
+                    msg.contains("KEYLESS_COMPONENT_REQUIRED") || msg.contains("DEPLOYMENT_NAMESPACE_REQUIRED") ||
+                    msg.contains("ULTRA_INIT_BOOT_CONTAINER") || msg.contains("ULTRA_INIT_IMAGE_SIZE")) {
+                throw error;
+            }
+            Files.deleteIfExists(output.toPath());
+            return produceLenient(source, output, artifact);
+        }
+    }
+
+    private static Report produceLenient(File source, File output, Artifact artifact) throws IOException {
+        BootImageInspector.Report before = requireInitBoot(source);
+        UltraInitBootArtifact.verifyArtifact(artifact);
+        Path work = Files.createTempDirectory(output.toPath().toAbsolutePath().getParent(), ".maplesu-init-force-");
+        Publication publication = new Publication(output, null);
+        Throwable failure = null;
+        try {
+            byte[] deployment = artifact.deploymentNamespace;
+            byte[] retained = null;
+            try { retained = readDeploymentNamespaceForInstall(source); } catch (IOException ignored) {}
+            if (retained != null) deployment = retained;
+            File base = sanitizeCorruptedTrailer(source, before, work);
+            if (hasInstalledPayload(base)) {
+                try {
+                    File restored = work.resolve("base-restored.img").toFile();
+                    restoreFromCpio(base, restored, work);
+                    base = restored;
+                } catch (IOException ignored) {}
+            }
+            BootImageInspector.Report layout = requireInitBoot(base);
+            byte[] original = component(base, layout);
+            String compression = original.length == 0 ? "RAW" : ramdisk(original).compression;
+            byte[] cpio = decode(original, compression);
+            byte[] edited = UltraInitRamdisk.installLenient(cpio, artifact.handoff, artifact.bridge,
+                    artifact.credential, deployment);
+            byte[] encoded = "RAW".equals(compression) ? edited : KernelCompression.encode(edited, compression);
+            RamdiskInspector.Report generated = ramdisk(encoded);
+            if (!generated.decompressedSha256.equals(KernelIdentity.sha256(edited))) throw error("CODEC_READBACK");
+            File snapshot = work.resolve("capture.bin").toFile();
+            BootImageRecovery.capture(base, BootImageRecovery.Component.RAMDISK, snapshot,
+                    BootImageRebuilder.OutputPolicy.DISCARD_INVALID_AVB_IF_ZERO_TAIL);
+            File record = work.resolve("new-record.bin").toFile();
+            writeRecord(record, snapshot, original, encoded);
+            File replacement = work.resolve("ramdisk.bin").toFile();
+            Files.write(replacement.toPath(), encoded, StandardOpenOption.CREATE_NEW);
+            File candidate = work.resolve("candidate.img").toFile();
+            BootImageRebuilder.Report rebuilt;
+            try {
+                rebuilt = BootImageRebuilder.rebuildRamdiskWithRecoveryFile(base, replacement, candidate, record,
+                        BootImageRebuilder.OutputPolicy.DISCARD_INVALID_AVB_IF_ZERO_TAIL);
+            } catch (BootImageRebuilder.ValidationException capacity) {
+                if (!"AVB_PARTITION_SIZE_LIMIT".equals(capacity.getMessage())) throw capacity;
+                byte[] delta = InitBootRecoveryDelta.encode(original, encoded);
+                if (delta != null) {
+                    record = work.resolve("delta-record.bin").toFile();
+                    writeRecord(record, snapshot, original, encoded, delta);
+                    rebuilt = BootImageRebuilder.rebuildRamdiskWithRecoveryFile(base, replacement, candidate, record,
+                            BootImageRebuilder.OutputPolicy.DISCARD_INVALID_AVB_IF_ZERO_TAIL);
+                } else {
+                    rebuilt = BootImageRebuilder.rebuildRamdiskWithRecoveryFile(base, replacement, candidate, null,
+                            BootImageRebuilder.OutputPolicy.DISCARD_INVALID_AVB_IF_ZERO_TAIL);
+                }
+            }
+            if (rebuilt.image.kernelSize != layout.kernelSize ||
+                    !Arrays.equals(encoded, component(candidate, rebuilt.image))) throw error("READBACK");
+            unchanged(source, before.sha256);
+            long changed = BootImageEquivalence.diff(source, candidate).changedBytes;
+            publication.publish(candidate, rebuilt.image.sha256);
+            unchanged(source, before.sha256);
+            return new Report(before.sha256, rebuilt, Math.toIntExact(changed), record.length(),
+                    original.length, encoded.length);
+        } catch (IOException | RuntimeException | Error exception) {
+            failure = exception; throw exception;
+        } finally { finish(work, publication, failure); }
+    }
+
     static Report produce(File source, File output, Artifact artifact, Checkpoint checkpoint) throws IOException {
         if (artifact == null) throw error("ARTIFACT_REQUIRED");
         if (artifact.isTargetTemplate) throw error("TARGET_BINDING_REQUIRED");
@@ -260,14 +349,22 @@ public final class UltraInitBootProducer {
         try {
             File base = source;
             byte[] deployment = artifact.deploymentNamespace;
-            if (readOwnedForInstall(source, work)) {
-                byte[] retained = deploymentNamespace(source);
+            if (tryReadOwned(source, work)) {
+                byte[] retained = readDeploymentNamespaceForInstall(source);
                 if (retained != null) {
                     if (deployment != null && !Arrays.equals(deployment, retained)) throw error("DEPLOYMENT_NAMESPACE_CONFLICT");
                     deployment = retained;
                 }
                 base = work.resolve("base.img").toFile();
                 restoreOwned(source, base, work);
+            } else if (hasInstalledPayload(source)) {
+                byte[] retained = readDeploymentNamespaceForInstall(source);
+                if (retained != null) {
+                    if (deployment != null && !Arrays.equals(deployment, retained)) throw error("DEPLOYMENT_NAMESPACE_CONFLICT");
+                    deployment = retained;
+                }
+                base = work.resolve("base.img").toFile();
+                restoreFromCpio(source, base, work);
             }
             BootImageInspector.Report layout = requireInitBoot(base);
             byte[] original = component(base, layout);
@@ -364,60 +461,159 @@ public final class UltraInitBootProducer {
         return deployment;
     }
 
-    private static boolean readOwnedForInstall(File image, Path work) throws IOException {
-        try { return readOwned(image, work); }
-        catch (IOException error) {
-            if (!"ULTRA_INIT_BOOT_RECOVERY_CHECKSUM".equals(error.getMessage())) throw error;
-            // Only a complete parsed ramdisk with no SDK-owned paths can be a fresh input.
-            // The new snapshot retains this exact input, including its stale opaque record.
-            boolean owned;
-            try { owned = hasInstalledPayload(image); }
-            catch (IOException parse) {
-                if (parse instanceof java.io.InterruptedIOException) throw parse;
-                error.addSuppressed(parse);
-                throw error;
-            }
-            if (owned) throw error;
+    private static boolean tryReadOwned(File image, Path work) throws IOException {
+        try {
+            return readOwned(image, work);
+        } catch (IOException error) {
+            if (error instanceof java.io.InterruptedIOException || Thread.currentThread().isInterrupted()) throw error;
+            Files.deleteIfExists(work.resolve("record.bin"));
+            Files.deleteIfExists(work.resolve("snapshot.bin"));
+            Files.deleteIfExists(work.resolve("original.bin"));
             return false;
         }
     }
 
-    /** A corrupt owned record is an error, not a negative ownership answer. */
+    private static void restoreFromCpio(File image, File output, Path work) throws IOException {
+        BootImageInspector.Report layout = requireInitBoot(image);
+        byte[] encoded = component(image, layout);
+        String compression = encoded.length == 0 ? "RAW" : ramdisk(encoded).compression;
+        byte[] stripped = UltraInitRamdisk.stripOwned(decode(encoded, compression));
+        byte[] reencoded = "RAW".equals(compression) ? stripped : KernelCompression.encode(stripped, compression);
+        File cleanRamdisk = work.resolve("cpio-restored-ramdisk.bin").toFile();
+        Files.write(cleanRamdisk.toPath(), reencoded, StandardOpenOption.CREATE_NEW);
+        File sanitized = sanitizeCorruptedTrailer(image, layout, work);
+        BootImageRebuilder.rebuildRamdiskWithRecoveryFile(sanitized, cleanRamdisk, output, null, POLICY);
+    }
+
+    /** Exposed inside image-core/ultrakernel for sanitizing leftover flash garbage in block-device tails. */
+    public static File sanitizeBootTrailerCopy(File image, File outputCopy) throws IOException {
+        BootImageInspector.Report layout = BootImageInspector.inspect(image);
+        long page = layout.pageSize;
+        long bodyEnd;
+        if (layout.headerVersion >= 3) {
+            bodyEnd = ((layout.signatureOffset + layout.signatureSize + page - 1) / page) * page;
+        } else {
+            long end = layout.pageSize;
+            long[][] parts = {{layout.kernelOffset, layout.kernelSize}, {layout.ramdiskOffset, layout.ramdiskSize},
+                    {layout.secondOffset, layout.secondSize}, {layout.recoveryDtboOffset, layout.recoveryDtboSize},
+                    {layout.dtbOffset, layout.dtbSize}};
+            for (long[] part : parts) if (part[1] > 0) end = Math.max(end, part[0] + ((part[1] + page - 1) / page) * page);
+            bodyEnd = end;
+        }
+        long originalEnd = layout.fileSize;
+        if (layout.fileSize >= 64) {
+            byte[] footer = new byte[64];
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(image, "r")) {
+                raf.seek(layout.fileSize - 64);
+                raf.readFully(footer);
+            }
+            if (footer[0] == 'A' && footer[1] == 'V' && footer[2] == 'B' && footer[3] == 'f') {
+                long origSz = java.nio.ByteBuffer.wrap(footer, 12, 8).order(java.nio.ByteOrder.BIG_ENDIAN).getLong();
+                if (origSz >= bodyEnd && origSz <= layout.fileSize - 64) {
+                    originalEnd = origSz;
+                }
+            }
+        }
+        long cursor = bodyEnd;
+        if (layout.headerVersion >= 3 && originalEnd - cursor >= 16384) {
+            byte[] avb = new byte[4];
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(image, "r")) {
+                raf.seek(cursor);
+                raf.readFully(avb);
+            }
+            if (avb[0] == 'A' && avb[1] == 'V' && avb[2] == 'B' && avb[3] == '0') {
+                cursor += 16384;
+            }
+        }
+        Files.copy(image.toPath(), outputCopy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        if (cursor < originalEnd) {
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(outputCopy, "rw")) {
+                byte[] zeros = new byte[65536];
+                long pos = cursor;
+                while (pos < originalEnd) {
+                    int chunk = (int) Math.min(zeros.length, originalEnd - pos);
+                    raf.seek(pos);
+                    raf.write(zeros, 0, chunk);
+                    pos += chunk;
+                }
+            }
+        }
+        return outputCopy;
+    }
+
+    private static File sanitizeCorruptedTrailer(File image, BootImageInspector.Report layout, Path work)
+            throws IOException {
+        long page = layout.pageSize;
+        long bodyEnd;
+        if (layout.headerVersion >= 3) {
+            bodyEnd = ((layout.signatureOffset + layout.signatureSize + page - 1) / page) * page;
+        } else {
+            long end = layout.ramdiskOffset + ((layout.ramdiskSize + page - 1) / page) * page;
+            if (layout.secondSize > 0) end = Math.max(end, layout.secondOffset + ((layout.secondSize + page - 1) / page) * page);
+            if (layout.recoveryDtboSize > 0) end = Math.max(end, layout.recoveryDtboOffset + ((layout.recoveryDtboSize + page - 1) / page) * page);
+            if (layout.dtbSize > 0) end = Math.max(end, layout.dtbOffset + ((layout.dtbSize + page - 1) / page) * page);
+            bodyEnd = end;
+        }
+        long originalEnd = layout.fileSize;
+        if (layout.fileSize >= 64) {
+            byte[] footer = new byte[64];
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(image, "r")) {
+                raf.seek(layout.fileSize - 64);
+                raf.readFully(footer);
+            }
+            if (footer[0] == 'A' && footer[1] == 'V' && footer[2] == 'B' && footer[3] == 'f') {
+                long origSz = java.nio.ByteBuffer.wrap(footer, 12, 8).order(java.nio.ByteOrder.BIG_ENDIAN).getLong();
+                if (origSz >= bodyEnd && origSz <= layout.fileSize - 64) {
+                    originalEnd = origSz;
+                }
+            }
+        }
+        long cursor = bodyEnd;
+        if (layout.headerVersion >= 3 && originalEnd - cursor >= 16384) {
+            byte[] avb = new byte[4];
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(image, "r")) {
+                raf.seek(cursor);
+                raf.readFully(avb);
+            }
+            if (avb[0] == 'A' && avb[1] == 'V' && avb[2] == 'B' && avb[3] == '0') {
+                cursor += 16384;
+            }
+        }
+        if (cursor >= originalEnd) return image;
+        File copy = work.resolve("sanitized-carrier.img").toFile();
+        Files.copy(image.toPath(), copy.toPath());
+        try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(copy, "rw")) {
+            byte[] zeros = new byte[65536];
+            long pos = cursor;
+            while (pos < originalEnd) {
+                int chunk = (int) Math.min(zeros.length, originalEnd - pos);
+                raf.seek(pos);
+                raf.write(zeros, 0, chunk);
+                pos += chunk;
+            }
+        }
+        return copy;
+    }
+
+    /** Recognizes either an exact tail recovery record or self-contained CPIO ownership markers. */
     public static boolean recognizes(File image) throws IOException {
         BootImageInspector.Report layout = BootImageInspector.inspect(image);
         if (layout.headerVersion < 0 || layout.headerVersion > 4 || layout.ramdiskSize == 0) return false;
         Path work = Files.createTempDirectory("maplesu-init-read-");
         Throwable failure = null;
-        try { return readOwned(image, work); }
-        catch (IOException | RuntimeException | Error exception) { failure = exception; throw exception; }
-        finally { cleanup(work, failure); }
-    }
-
-    /** Read only a verified owned deployment; an unowned or older image has no namespace. */
-    public static byte[] readDeploymentNamespace(File image) throws IOException {
-        BootImageInspector.Report layout = BootImageInspector.inspect(image);
-        if (layout.headerVersion < 0 || layout.headerVersion > 4 || layout.ramdiskSize == 0) return null;
-        Path work = Files.createTempDirectory("maplesu-init-namespace-");
-        Throwable failure = null;
         try {
-            if (!readOwned(image, work)) return null;
-            byte[] record = deploymentNamespace(image);
-            if (record == null) {
-                byte[] encoded = component(image, requireInitBoot(image));
-                record = UltraInitRamdisk.readLegacyDeploymentNamespace(decode(encoded, ramdisk(encoded).compression));
-            }
-            unchanged(image, layout.sha256);
-            return record;
+            if (tryReadOwned(image, work)) return true;
+            return hasInstalledPayload(image);
         } catch (IOException | RuntimeException | Error exception) { failure = exception; throw exception; }
         finally { cleanup(work, failure); }
     }
 
-    private static byte[] deploymentNamespace(File image) throws IOException {
-        byte[] encoded = component(image, requireInitBoot(image));
-        return UltraInitRamdisk.readDeploymentNamespace(decode(encoded, ramdisk(encoded).compression));
+    /** Reads the deployment namespace directly from CPIO without failing on stale tail records. */
+    public static byte[] readDeploymentNamespace(File image) throws IOException {
+        return readDeploymentNamespaceForInstall(image);
     }
 
-    /** Restores the exact recorded input; that input may itself be a third-party modified image. */
+    /** Restores exact recorded bytes when tail recovery matches, otherwise strips owned CPIO entries in-place. */
     public static File restore(File image, File output) throws IOException {
         return restore(image, output, null);
     }
@@ -428,10 +624,17 @@ public final class UltraInitBootProducer {
         Publication publication = new Publication(output, checkpoint);
         Throwable failure = null;
         try {
-            if (!readOwned(image, work)) throw error("RECOVERY_MISSING");
             File restored = work.resolve("restored.img").toFile();
-            restoreOwned(image, restored, work);
-            String expected = BootImageRecovery.read(work.resolve("snapshot.bin").toFile()).originalImageSha256;
+            String expected;
+            if (tryReadOwned(image, work)) {
+                restoreOwned(image, restored, work);
+                expected = BootImageRecovery.read(work.resolve("snapshot.bin").toFile()).originalImageSha256;
+            } else if (hasInstalledPayload(image)) {
+                restoreFromCpio(image, restored, work);
+                expected = BootImageInspector.inspect(restored).sha256;
+            } else {
+                throw error("RECOVERY_MISSING");
+            }
             unchanged(image, before.sha256);
             publication.publish(restored, expected);
             if (checkpoint != null) checkpoint.afterPublish(work);

@@ -1,5 +1,6 @@
 package com.maplesu.core.ui.screen.install
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -114,27 +115,86 @@ internal fun InstallPartitionSection(
     }
 }
 
-/** Boot uses its own kernel; init_boot selects an actually packaged KMI component. */
+/** Boot uses its own kernel; Normal allows explicit KMI & custom LKM (.ko) on both boot and init_boot. */
 @Composable
-internal fun InstallTargetStepSection(state: InstallUiState, modifier: Modifier = Modifier,
-    onSelectInitBootKmi: (String?) -> Unit = {}) {
-    if (state.partition == InstallPartition.INIT_BOOT &&
-        (state.targetMode == InstallTargetMode.ULTRA || state.installMethod is InstallMethod.SelectFile)) {
+internal fun InstallTargetStepSection(
+    state: InstallUiState,
+    modifier: Modifier = Modifier,
+    onSelectInitBootKmi: (String?) -> Unit = {},
+    onUploadLkm: () -> Unit = {},
+    onClearLkm: () -> Unit = {},
+) {
+    val showKmiSelector = state.targetMode == InstallTargetMode.NORMAL ||
+        state.partition == InstallPartition.INIT_BOOT
+    if (showKmiSelector) {
         val kmis = listOf<String?>(null) + state.initBootKmis
         val items = listOf(stringResource(R.string.current_device_kmi)) + state.initBootKmis
         val selected = kmis.indexOf(state.initBootKmi).coerceAtLeast(0)
         val onSelected: (Int) -> Unit = { index ->
             if (state.targetSelectable && index in kmis.indices) onSelectInitBootKmi(kmis[index])
         }
+        val customName = state.customLkmName
         when (LocalUiMode.current) {
-            UiMode.Material -> SegmentedColumn(modifier = modifier, content = listOf {
-                SegmentedDropdownItem(title = stringResource(R.string.select_kmi), items = items,
-                    selectedIndex = selected, enabled = state.targetSelectable, onItemSelected = onSelected)
-            })
+            UiMode.Material -> {
+                val segmentedItems = mutableListOf<@Composable () -> Unit>()
+                if (customName == null) {
+                    segmentedItems += {
+                        SegmentedDropdownItem(
+                            title = stringResource(R.string.select_kmi),
+                            items = items,
+                            selectedIndex = selected,
+                            enabled = state.targetSelectable,
+                            onItemSelected = onSelected,
+                        )
+                    }
+                }
+                if (state.targetMode == InstallTargetMode.NORMAL) {
+                    segmentedItems += {
+                        SegmentedItemContainer {
+                            ListItem(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        enabled = state.targetSelectable,
+                                        onClick = if (customName != null) onClearLkm else onUploadLkm,
+                                    ),
+                                headlineContent = {
+                                    androidx.compose.material3.Text(stringResource(R.string.install_upload_lkm_file))
+                                },
+                                supportingContent = if (customName != null) {
+                                    { androidx.compose.material3.Text(stringResource(R.string.selected_lkm, customName)) }
+                                } else null,
+                                colors = ListItemDefaults.colors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceBright,
+                                    supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                    }
+                }
+                SegmentedColumn(
+                    modifier = modifier,
+                    content = segmentedItems,
+                )
+            }
             UiMode.Miuix -> Column(modifier) {
-                OverlayDropdownPreference(title = stringResource(R.string.select_kmi), items = items,
-                    selectedIndex = selected, enabled = state.targetSelectable,
-                    onSelectedIndexChange = onSelected)
+                if (customName == null) {
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.select_kmi),
+                        items = items,
+                        selectedIndex = selected,
+                        enabled = state.targetSelectable,
+                        onSelectedIndexChange = onSelected,
+                    )
+                }
+                if (state.targetMode == InstallTargetMode.NORMAL) {
+                    BasicComponent(
+                        title = stringResource(R.string.install_upload_lkm_file),
+                        summary = customName?.let { stringResource(R.string.selected_lkm, it) },
+                        enabled = state.targetSelectable,
+                        onClick = if (customName != null) onClearLkm else onUploadLkm,
+                    )
+                }
             }
         }
         return

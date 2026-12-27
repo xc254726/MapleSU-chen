@@ -407,7 +407,7 @@ def verify_and_inspect_ko(ko_bytes: bytes, kdir: Path, page_bytes: int, cfi_mode
     return page_bytes - (blr_sym[1] - prefix_sym[1])
 
 
-def compile_ko(stage_dir: Path, kdir: Path, strip_bin: str) -> bytes:
+def compile_ko(stage_dir: Path, kdir: Path, strip_bin: str, objcopy_bin: str) -> bytes:
     cmd = [
         "make",
         "-C",
@@ -425,7 +425,20 @@ def compile_ko(stage_dir: Path, kdir: Path, strip_bin: str) -> bytes:
     if not ko_path.is_file():
         raise RuntimeError("ULTRA_BRIDGE_KO_MISSING")
     subprocess.run([strip_bin, "--strip-debug", str(ko_path)], check=True)
+    subprocess.run(
+        [objcopy_bin, "--remove-section=.BTF", "--remove-section=.BTF.base", str(ko_path)],
+        check=True,
+    )
     return ko_path.read_bytes()
+
+
+def has_work56_anchor(ksrc: Path) -> bool:
+    wq_path = ksrc / "include/linux/workqueue.h"
+    if not wq_path.is_file():
+        return False
+    wq_src = wq_path.read_text(encoding="utf-8")
+    pattern = r"(\bstruct\s+work_struct\s*\{[^}]*?\bANDROID_KABI_RESERVE\s*\(\s*2\s*\)\s*;)"
+    return re.search(pattern, wq_src, flags=re.S) is not None
 
 
 def build_kmi(kmi: str, kdir: Path, ksrc: Path, out_dir: Path, handoff_path: Path | None) -> None:
@@ -442,14 +455,14 @@ def build_kmi(kmi: str, kdir: Path, ksrc: Path, out_dir: Path, handoff_path: Pat
         base_stage = tmp_root / "base/kernel/ultra/init-bridge"
         base_stage.mkdir(parents=True)
         stage_sources(base_stage, kmi, kdir, ksrc, config_lines, page_bytes, work56_overlay=False)
-        ko_bytes = compile_ko(base_stage, kdir, strip_bin)
+        ko_bytes = compile_ko(base_stage, kdir, strip_bin, objcopy_bin)
         displacement = verify_and_inspect_ko(ko_bytes, kdir, page_bytes, cfi_mode)
 
-        if kmi == "android14-6.1":
+        if has_work56_anchor(ksrc):
             work56_stage = tmp_root / "work56/kernel/ultra/init-bridge"
             work56_stage.mkdir(parents=True)
             stage_sources(work56_stage, kmi, kdir, ksrc, config_lines, page_bytes, work56_overlay=True)
-            work56_bytes = compile_ko(work56_stage, kdir, strip_bin)
+            work56_bytes = compile_ko(work56_stage, kdir, strip_bin, objcopy_bin)
             work56_disp = verify_and_inspect_ko(work56_bytes, kdir, page_bytes, cfi_mode)
             if work56_disp != displacement:
                 raise RuntimeError("ULTRA_BRIDGE_WORK56_DISPLACEMENT_MISMATCH")
