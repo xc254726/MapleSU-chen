@@ -343,7 +343,7 @@ class LiteWebDaemonCoreTest {
         val dir = Files.createTempDirectory("maplesu-assets-fallback-").toFile()
         try {
             val dataApp = java.io.File(dir, "data-app")
-            val installedDir = java.io.File(dataApp, "~~hash123/dev.maplesu.manager-xyz").apply { mkdirs() }
+            val installedDir = java.io.File(dataApp, "~~hash123/${dev.maplesu.manager.ManagerPackage.CURRENT}-xyz").apply { mkdirs() }
             val installedApk = java.io.File(installedDir, "base.apk")
             java.util.zip.ZipOutputStream(java.io.FileOutputStream(installedApk)).use { zip ->
                 zip.putNextEntry(java.util.zip.ZipEntry("assets/liteweb/index.html"))
